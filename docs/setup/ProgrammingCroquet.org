@@ -1,0 +1,3558 @@
+#+STARTUP: content align  inlineimages
+* Programming  Croquet
+copied from  https://web.archive.org/web/20091011130650/http://www.opencroquet.org/index.php/Programming_Croquet
+** Squeak
+   Croquet runs within Squeak, a highly capable cross-platform open-source implementation of Smalltalk. The Smalltalk language provides a very powerful, flexible, yet easy-to-learn language for writing Croquet applications and machinery. It is not difficult to examine Smalltalk code that was written by someone else. Croquet applications are built by defining application objects with specific behavior, and Smalltalk has traditionally been the language used for discussing programs in this way. This programming guide will not teach Smalltalk, but there are many tutorials, books, and user-groups available.
+
+The Squeak implementation of Smalltalk provides a single environment in which applications are developed and used. There is not a separate "run-time" environment: instead, all programming tools are available at all times even while the application is running. Changes can be made dynamically, without needing to restart the application and recreating the application state. Squeak consists primarily of four files:
+
+The source code for everything, which is the same for all platforms, and which is examined (and even changed) using Squeak itself.
+A small, fast, virtual machine that executes compiled Squeak code. There is a different virtual machine executable for each type of computer that Squeak runs on.
+A pair of files, called the .image file and the .changes file, which operate together to provide the complete state of Squeak and all object definitions. Because Squeak object memory is exactly the same on every platform, these two files are identical across all platforms. These files contain all the Croquet object definitions.
+In addition, Croquet comes with some extra machine-specific libraries, called plug-ins, that extend the Squeak virtual machine. There are a variety of application windowing systems available in Squeak. For this version of the Croquet SDK, the top level Croquet object (and the demo variations) use the Morphic window system, and run as a single Morphic window within Squeak.
+
+To use the Croquet SDK 1.0, you will need to learn how to start and stop Squeak, manipulate objects, and examine and change code. There are a number of tutorials, books, and user groups to help. See http://squeak.org for more information and the book Squeak: Object-Oriented Design with Multimedia Applications by Mark Guzdial, Prentice-Hall, 2000. There are a number of useful resources available for learning OpenGL, including the OpenGL Programming Guide by Mason Woo, Jackie Neider, Tom Davis, and Dave Shreiner, Third Edition. Addison-Wesley. 1999 and OpenGL Game Programming by Kevin Hawkins and Dave Astle, Prima Publishing, 2001.
+
+#+BEGIN_EXAMPLE
+CAUTION: Do NOT depend upon Morphic in your development process in any way!
+Morphic will be replaced by Tweak in the Croquet SDK 1.1 release.
+Further, Morphic was never designed to be a collaborative framework whereas
+Tweak shares Croquet’s low-level architecture.
+#+END_EXAMPLE
+
+
+** SimpleWorld
+
+  #+BEGIN_EXAMPLE
+  
+This section is a deconstructionist point of view – starting with a working system
+and examining each of the pieces in context.
+   #+END_EXAMPLE
+
+
+   The quickest way to get your feet wet is to jump into the deep end of the pool.
+   Well, here it is.
+   Rather than try to construct a working system from the ground up, I will start with a working system and take it apart bit by bit.
+
+   You can follow along with the current Croquet release. Once you have gained something of a global understanding of the pieces that make up a working Island, we will dive down into each of the pieces and describe how they work and how to make new ones.
+
+   So let’s start with the code.
+
+   The classes we will be looking at are used to create the Croquet(Master) demo.
+   They are CroquetHarness,
+   SimpleWorld and
+   RecurseWorld.
+
+   The CroquetHarness class is the primary interface between the user and the Croquet worlds.
+
+   We will be using it to aid construction of the two Islands that we will be using.
+
+   SimpleWorld and RecurseWorld are two simple classes that are used only to generate two simple Islands that are linked together using portals.
+
+   #+BEGIN_EXAMPLE
+SimpleWorld and RecurseWorld are nothing more than scripts masquerading as classes.
+The important thing is what they do – not what they are.  David A. Smith and Andreas 
+Raab are presently working on developing more flexible scripting mechanisms for Croquet. 
+   #+END_EXAMPLE
+
+As simple as these worlds are, they illustrate many of the things you will need to know when constructing your own objects and islands. Let’s start with the SimpleWorld class, which defines that space.
+
+
+#+CAPTION: Foo
+#+NAME:   fig:foo.jpg
+[[./img/Simpleworld_screenshot.jpg]]
+
+The image above is of the resulting world available when you activate the Croquet(Master).
+We are currently inside of the SimpleWorld Island.
+At the center of the screen is the white rabbit avatar - your representative inside this world.
+The objects inside of the SimpleWorld are, from left to right,
+a Sierpinski pyramid,
+a regular 2D portal to the RecurseWorld
+, a picture of Alan Kay that is more than it seems
+, and a 3D portal into the RecurseWorld again.
+
+There is a small 3D colored cube at the center of the 3D portal that is the same cube as is visible through the 2D portal.
+
+The Simple World was designed to be an easy space to construct and explain.
+There are only a few objects in the space, but they are all pretty interesting.
+In particular, there are two kinds of portals inside of SimpleWorld, which is one of the key ideas behind Croquet - virtually linked spaces that work in the same way that web links work.
+
+We are more interested in how we arrange this particular world than how each of the objects works at this point,
+so let’s look at the initialize script inside of SimpleWorld.
+
+Currently, we use the class SimpleWorld as a means to construct the space, but once the construction is complete, we have no need of the SimpleWorld object, which is essentially empty.
+We are using the #initialize method as a script.
+
+*** SimpleWorld Initialize
+#+BEGIN_EXAMPLE
+SimpleWorld>>#initialize
+
+    | space portal sky win p3 |
+
+1. space := TSpace new.
+    space registerGlobal:#masterSpace.
+
+2. self makeLights: space.
+    self makeFloor:space fileName:'lawn.bmp'.
+    self makeKay: space.
+    self makePyramid: space.
+
+3. win := TWindow new.
+    win translation: 0@0@-20.
+    space addChild: win.
+
+4. portal := TPortal new.
+    portal registerGlobal:#portal1.
+    portal extent:5@5.
+    win contents: portal.
+
+5. sky := TSkyBox new initializeWithFileName: 'JUL'.
+    space addChild: sky.
+    sky step. "get going"
+
+6. p3 := TPortal3D new.
+    p3 translation: 10@-1@10.
+    space addChild: p3.
+    p3 registerGlobal:# portal3D.
+
+7. TScrollBox3D new initializeWithContents: p3.
+#+END_EXAMPLE
+
+We have numbered the "paragraphs" of the code for reference below. Virtually all of the objects that we will be dealing with in this construction are subclasses of TFrame, which is the base class of all of the 3D graphics objects in Croquet. Subclasses of TFrame use the pattern of adding a "T" to the name, hence TSpace, TLight, TCube, TWindow, etc
+
+**** zero init
+
+ Starting from the top, though this is an instance method for SimpleWorld, it could just as easily be a class method, or later on a script.
+   In this case, it is just the instance #initialize method that will get called when the SimpleWorld is constructed by the Island we are placing this content into.
+   Later in this section, we will show you how we construct the Island and how we hand it these construction classes.
+
+**** one init
+
+ A TSpace is constructed.
+   A TSpace is simply the root object in which all other objects in a particular scene are ultimately contained.
+   That is, all of the objects in the image above - the white rabbit avatar, the windows, the pyramid, and the 3D portal are children of the TSpace and in turn the TSpace is their parent.
+   This is really a tree structure, where each node of the tree is a kind of TFrame, including the TSpace, and where the TSpace is the root of the tree.
+   Once the TSpace is created, we need to define a global name for it so that it can be referenced from outside of the Island.
+   In this case, we register the new TSpace with a global name of #masterSpace by calling: space registerGlobal:#masterSpace, because this will be the main space that we use for this example.
+
+**** two init
+
+ Once we have constructed the TSpace, we begin the process of generating the content for it.
+   The very first thing we need in a new space is the ability to see what is inside of it, and this requires that we light the scene.
+   In Croquet, a TLight is just another kind of TFrame and can be positioned inside of a TSpace in the same way.
+   In this case, we already have a method that sets up a default set of lights for us that we can use by calling: self makeLights: space.
+   We also have a method that we can call that will construct a simple floor for us to stand on, where we can pass on which texture we want it to use.
+   The floor is constructed with: self makeFloor: space filename: ‘lawn.bmp’.
+   In the same way, we construct the TWindow containing Alan Kay’s picture using: self makeKay: space. and the Sierpinski pyramid using self makePyramid: space.
+   We will dive into these methods a bit later.
+
+	 
+**** three init
+ We will be creating a TPortal to link this space to another one later on, but we also want to place this TPortal into a TWindow that is an object that, like windows in 2D, will allow us to move the its contents around around and resize it.
+   Constructing a TWindow is pretty much the same as a TSpace, it is: win:= TWindow new.
+   To move the new window to the proper location in front of us when we start up, we send it: win translation:0@0@-20 , which positions it 20 units in front of the avatars start position which is at 0@0@0.
+   The pattern "1@2@3" defines a three element vector with 1 = x, 2 = y, and 3 = z.
+   Following common practice for graphics systems, the positive x-axis is to the right as you look at an object, the positive y-axis is up, and the positive z-axis is the "right hand" cross product (e.g., back towards the observer),
+   Finally, we place the new window into the space’s hierarchy as a child with: space addChild: win.
+
+**** four init
+ Now we construct a TPortal, which is a kind of link between spaces and will be used to view and access the second space we will be constructing.
+   Again, much like before, we construct a new TPortal with: portal := TPortal new.
+
+   Since we do not have the references to the second space yet, we need to set up access to this TPortal in the same way we did for the TSpace before using : portal registerGlobal: #portal1.
+   This gives us a handle later so that we can fill in the #linkTo: of this new portal.
+
+   Next, we need to specify the initial size or extent of the TPortal and finally, we add it to the TWindow as content: win contents: portal.
+
+   We do not add the new TPortal as a simple child of the TWindow because the TWindow will be taking an active interest in the new TPortal as the user manipulates the TWindow.
+   Simply adding the TPortal using #addChild: would not give the TWindow any information about how the object is intended to be handled, or whether it even should be.
+   It may well be just an ornament of some kind placed on the TWindow.
+	 
+**** five init
+ Now we need to add the blue sky above and the green grass below us.
+   We construct a TSkyBox with a slightly different pattern from before.
+   We also need to add some information about what sky we wish to use. In this line, we both construct the base sky box and then specify part of the texture name: sky := TSkyBox new initializeWithFileName:’JUL’.
+   Once we have the new sky object, we add it to the space in the same way we added the TWindow before with: space addChild: sky.
+   This places the sky as another child of the original TSpace.
+   Next, we want the sky to appear as if the clouds are moving, which is done by simply slowly rotating the skybox around the observer.
+   We start the process of by sending the first #step message: sky step.
+   
+**** six init
+ There are two kinds of portals in Croquet - the 2D type - which act as doorways or windows into another space, and the 3D portals, which are also known as microworlds.
+   Again, we see the same pattern for constructing this new object: p3:= TPortal3D new.
+   And again, we position our new 3D portal using #translation: and add it to the space as another child using #addChild:.
+   Finally, just as we needed an external Island reference to the TPortal so that we could set its links, we need the same with the TPortal3D: p3 registerGlobal:#portal3D.	 
+**** seven init
+ Finally, we want a way to move the contents of the new TPortal3D around, so we add a 3D scroll box that has handles that allow us to translate the contents and rotate the box itself.
+   We can also scale the contents of the scroll box.
+   We construct this 3D scroll box in a slightly different way from how we constructed TWindows.
+   Here we combine in one line the construction of the TScrollBox3D and installing the TPortal3D contents: TScrollBox3D new initializeWithContents: p3.
+
+   You may have observed that this is different from how we set up TWindows, in that we did not add the TScrollBox3D to the TSpace as a child and we did not set its #translation:.
+
+   The reason is that the TScrollBox3D is designed to install itself around the contents in such a way that the contents don’t move around, but the box defined by the TScrollBox3D is located in the correct place.
+
+   The TScrollBox3D removes the contents from the TSpace, adds itself to the TSpace, and then adds the contents in turn as a child to itself.
+
+   Don’t worry about how all of this works, you will be seeing plenty of examples of this kind of thing inside of Croquet.
+
+Now let’s take a look at how we added some of the objects that make up this world. Later on, we will dive into how we actually designed these objects to do what they do.
+
+*** SimpleWorld Make Lights
+#+BEGIN_EXAMPLE
+0.      SimpleWorld>>#makeLights: space
+
+         | light |
+
+1.      "warm light in northwest corner."
+              light := TLight new.
+2.            light ambientColor: #(0.48 0.35 0.4 0.5).
+              light diffuseColor: #(0.48 0.35 0.4 0.6).
+              light specularColor: #(0.3 0.23 0.2 0.5).
+3.            light rotationAroundY: -130.
+              light addRotationAroundX: 60.
+4.            space addChild: light.
+ 
+         "cool light diagonally opposite."
+              light := TLight new.
+              light ambientColor: #(0.4 0.35 0.48 0.5).
+              light diffuseColor: #(0.4 0.35 0.48 0.6).
+              light specularColor: #(0.2 0.23 0.3 0.5).
+              light rotationAroundY: 132.
+              light addRotationAroundX: 60.
+              space addChild: light.
+
+         " fainter green light in third corner."
+              light := TLight new.
+              light ambientColor: #(0.1 0.2 0.1 0.3).
+              light diffuseColor: #(0.1 0.23 0.1 0.4).
+              light specularColor: #(0.3 0.2 0.3 0.3).
+              light rotationAroundY: 42.
+              light addRotationAroundX: 60.
+              space addChild: light.
+
+         "and another opposite it"
+              light := TLight new.
+              light ambientColor: #(0.1 0.2 0.1 0.3).
+              light diffuseColor: #(0.1 0.23 0.1 0.4).
+              light specularColor: #(0.4 0.3 0.2 0.2).
+              light rotationAroundY: -42.
+              light addRotationAroundX: 60.
+              space addChild: light.
+#+END_EXAMPLE
+
+Ed. This is obviously iN6complete
+**** zero init make lights
+
+Ed. This is obviously iN6complete
+**** one init make lights
+
+Ed. This is obviously iN6complete
+
+**** two init make lights
+
+Ed. This is obviously iN6complete
+
+	 
+**** three init make lights
+Ed. This is obviously iN6complete
+
+**** four init make lights
+Ed. This is obviously iN6complete
+
+** RecurseWorld
+Now that we have created our first simple world, let's look at the world that both of our portals are linked to.
+
+After that, let's look at how we set these worlds up and link them together.
+
+The RecurseWorld is also a ""simple" world in that it is also extremely easy to set up.
+
+It has a single portal in it that will be linked back to the SimpleWorld.
+
+It also has a number of other interesting objects that we will take a look at.
+
+The #initialize script for RecurseWorld is a bit longer, but it isn’t hard to understand at all.
+
+This is just another example of a kind of Croquet space we can build, and you will no doubt see the significant degree of similarity between the RecurseWorld and the SimpleWorld described above.
+
+#+BEGIN_EXAMPLE
+
+ 0.	RecurseWorld>>#initialize
+
+	| frame space cube cube2 portal win number count |
+
+1.	space := TSpace new.
+	space color: (VectorColor r:0.2 g:1.0 b:1.0 a:1.0).
+	space registerGlobal:#recurseSpace.
+
+2.	TLight makeLights: space.
+	cube := TCube new.
+	space addChild: cube.
+
+3.	50 timesRepeat:[
+		cube2 := TCube new.
+		frame := TDemoFish new.
+		frame target: cube.
+		frame contents: cube2.
+		frame translation:
+ 			((20-(40 atRandom))@
+ 			(20-(40 atRandom))@
+ 			(20-(40 atRandom))).
+		space addChild: frame.
+		frame addRotationAroundX: 360 atRandom.
+		frame addRotationAroundY: 360 atRandom.
+		frame addRotationAroundZ: 360 atRandom.
+	].
+
+4.	25 timesRepeat:[
+		frame := TSpinTest new.
+		space addChild: frame.
+		frame translation:
+ 			((10-(20 atRandom))@
+ 			(10-(20 atRandom))@
+ 			(10-(20 atRandom))).
+		frame addRotationAroundX: 360 atRandom.
+		frame addRotationAroundY: 360 atRandom.
+		frame addRotationAroundZ: 360 atRandom.
+	].
+5.	number := 4.
+	count := 1.
+	1 to: number do:[:i |
+		1 to: number do:[:j |
+			1 to: number do:[:k|
+				cube := TDragCube new.
+				cube translation:
+ 					((i-1-(number/2.0))@
+ 					(j-1-(number/2.0))@
+ 					(k-1-(number/2.0))).
+				cube setColor: 
+ 				(VectorColor r: number-i/number asFloat  
+ 				g:number-j/number asFloat 
+ 				b:number-k/number asFloat a:1.0).
+				cube objectName: count.
+				count := count+1.
+				space addChild: cube.
+			].
+		].
+	].
+
+6.	win := TWindow new.
+	win translation: 0@0@15.
+	win rotationAroundY:180.
+	space addChild: win.
+
+7.	portal := TPortal new.
+	portal translation: 0@0@0.
+	portal registerGlobal:#portal1.
+	portal extent:5@5.
+	win contents: portal.
+#+END_EXAMPLE
+
+*** one recurse world
+
+1. Starting from the top, we see the standard creation and registration of a TSpace. 
+
+The big difference this time is that we setting a color for the TSpace: space color: (VectorColor r:0.2 g:1.0 b:1.0 a:1.0). 
+This is the green background color you see when you look through the TPortal. 
+You cannot see the color of the SimpleWorld, primarily because it is blocked by the TSkyBox.
+
+
+*** two recurse world
+2. Just as before, we need to add some lights. 
+The difference is that this time, we are using a class method to set up the lights for us: TLight makeLights: space. 
+This is actually the same end result, but is available to any method that wants to generate these kinds of lights.	 
+
+*** three recurse world
+3. Here we are going to construct 50 new small cubes and set them swimming around inside of our new space. 
+We first generate a TCube as we have done so many times before, then we generate a TDemoFish, which is simply a kind of TFrame that moves around the space in a semi-random way. 
+We add the new TCube to the TDemoFish object and the result is that it makes the TCubes move around the world and respond to some degree to the users pointer.
+
+*** four recurse world
+4. Here we are creating 25 very simple spinning objects. 
+Basically a TSpinTest is nothing more than a TFrame that knows how to spin itself around. 
+In fact, if we look closely at the TSpinTest initialize, all it does is call: super initialize, 
+which is used to construct the base TFrame and begin the process of spinning by calling: (self future: (250 atRandom+250)) step, 
+which sets the object spinning at an update rate chosen at random between 250 and 500 milliseconds. 
+The three colored arrows that are rendered by the TSpinTest are the default rendering of TFrame.
+
+*** five recurse world
+5. Next we construct a larger cube made up of a number of smaller colored cubes. 
+Each of these cubes is a TDragCube and allows the user to manipulate it by selecting any of the cubes surfaces and dragging parallel to that surface. 
+Notice here that we have moved the red corner cube away from the rest of the cubes inside of the new space. 
+It is currently selected, so it actually displays as blue instead of red, but once we release it, it will be red again. 
+You can also see the white cubes that are swimming around in the space as part of the TDemoFish and the perpendicular arrows that make up the TSpinTest. 
+These arrows represent the local x, y, and z-axis of the object being displayed and is the default rendering method for TFrames.
+
+#+CAPTION: Recurse_cube
+#+NAME:   fig:Recurse_cube.jpg
+[[./img/Recurse_cube.jpg]]
+
+
+*** six recurse world
+6. The next step is simply to construct a TWindow as we did before to hold the portal that will point back to the original space that we constructed. 
+Note that this time, we are rotating the TWindow 180 degrees. 
+We don’t actually have to do this, as the TPortals work fine no matter what direction they face. 
+This is just a way to direct the portal to where the interesting stuff is inside of the space.
+*** seven recurse world
+7. Finally, we create the TPortal that will be added to the TWindow and register it just as before. 
+You can see the SimpleWorld through the window at the right in the image above.
+
+We have just completed two new spaces and set up the links that will be made between them. 
+We have not actually made those links yet for a number of reasons. 
+First, there is no way for one Island to reference the contents of another. 
+Islands are self-contained objects and can only access the other objects that are inside of the Island. 
+We can register the objects inside of the Island as we did so that we can access them outside using a TFarRef, 
+but an Island still can’t even have direct access to that. 
+Instead we need to hook these portals up between Island while we are actually outside the Island and 
+we need to use an object that provides only a simple reference to the contents of another Island called a TPostcard.
+
+
+** Setup Master
+
+Defining the contents of an Island is a critical first step, but now we need to construct these new Islands and link them together using their portals. 
+To do this, we have written a method inside of CroquetHarness called #setupMaster. 
+This method can actually exist anywhere, including in another object, but we are including it here for now. 
+At some later point, this too will be an external script.
+
+#+BEGIN_EXAMPLE
+
+0.	CroquetHarness>>#setupMaster
+
+	| space sync island portal spc pc rIsland rportal rpc portal3D rspace rspc |
+
+1.	island := self createIsland: SimpleWorld named: 'Master'.
+2.	space := island future at: #masterSpace.
+	portal := island future at:#portal1.
+	portal3D := island future at:#portal3D.
+
+3.	spc := space future postcard.
+	pc := portal future postcard.
+
+4.	spc whenResolved:[
+		self addIsland: island postcard: spc value.
+		sync := viewPortal future postcardLink: spc value.
+		sync whenResolved:[
+ 			doRender := true]. "ready to render"
+	].
+
+5.	rIsland := self createIsland: RecurseWorld named: 'Recurse'.
+	rspace := rIsland future at: #recurseSpace.
+	rspc := rspace future postcard.
+	rportal := rIsland future at: #portal1.
+	rpc := rportal future postcard.
+
+6.	pc whenResolved:[
+		rpc whenResolved:[
+			self addIsland: rIsland postcard: rpc value.
+			portal future postcardLink: rpc value.
+			rportal future postcardLink: pc value.
+		].
+	].
+
+7.	rspc whenResolved:[
+		portal3D future postcardLink: rspc value.
+	].
+
+#+END_EXAMPLE
+
+*** one setup master
+
+1. The CroquetHarness has a number of helper methods and #createIsland:named: is one of the more useful ones. 
+Basically, this method sends the #initialize method to the object generated by the class in such a way that the results of the #initialize are all inside of the new Island. 
+When we construct the new Island with: island := self createIsland: SimpleWorld named: 'Master', 
+the arguments are the SimpleWorld class and the name of the new Island that we will be using to find it again. 
+The ‘Master’ Island is the world we find ourselves in by default when Croquet starts up. 
+Also notice that “island” is not a direct reference to the new Island object, but is actually a TFarRef.
+
+*** two setup master
+2. As you will recall, when we created the SimpleWorld Island, we created global references to a number of objects that inside of it. 
+Here we are dereferencing these globals so that we can access them in some way from outside of the Island. 
+The space, portal, and portal3D objects are actually TFarRefs. 
+These are a kind of handle to the original object that allows us to send future replicated messages to the original object.
+
+
+*** three setup master
+
+3. Any TFrame inside of an Island can generate a TPostcard, which is very similar to a URL link in a web page. 
+It contains such information as which Island the TFrame is in, the ip address and port number, and the object ID and name. 
+It has no direct references to any internal Island object, so it is safe to save in other contexts. 
+In fact, it is intended to be used by other Islands to link back to the original Island. 
+Here we are generating two TPostcards for the same Island - 
+a TPostcard pointing to the entire TSpace which will be used by the TPortal3D, 
+and a TPostcard pointing to the TPortal that is inside of the TWindow. 
+
+Actually, when we send future messages that return values in this way, we don’t actually retrieve the original object, 
+but instead get a TPromise, which is basically a reference to an object that will at some point later have the actual requested object. 
+
+This is because the #future message is not being executed immediately, but will be executed as soon as possible by the Router. 
+In this case, the variables spc and pc are promises and not the actual TPostcards we need.
+
+
+
+*** four setup master
+4. Since we don’t yet have the TPostcard for the requested TSpace, we have to wait a bit until this field in the new TPromise is resolved. 
+
+To do that we use: spc whenResolved:[ ...]. 
+Once we have this, we can get the actual TPostcard by sending #value to the TPromise, hence the TPostcard for the main TSpace inside of the SimpleWorld Island can be had with: spc value. 
+Once we have a TPostcard to this Island, we need to register the Island with the CroquetHarness. 
+Any TPostcard will work for this: self addIsland:island postcard: spc value. 
+
+The viewPortal in the next line is actually the main viewer for local user of Croquet. 
+
+It is a TPortal that is aligned with the view screen. 
+
+We need to link the space inside of our new Island to this viewPortal so that we can see and interact with the contents of this new Island. 
+
+To do that, we drop the TPostcard associated with the new Island’s TSpace, spc value, as the #postcardLink: of this portal: sync:= viewPortal future postcardLink: spc value. 
+
+The return value “sync” is another promise that we use to determine when the TPortal is ready to begin rendering the new space via the new TPostcard.
+*** five setup master
+
+5. We do essentially the same thing with RecurseWorld. We create the Island and grab its global references and again generate TPostcards.
+
+*** six setup master
+6. Now we have postcards to TPortals from both the SimpleWorld and the RecurseWorld Islands. What we are doing here is first, adding the RecurseWorld Island to the CroquetHarness, then we are setting the TPortal in the SimpleWorld to point to the TPortal in the RecurseWorld and the TPortal in the RecurseWorld to point back to the TPortal in the SimpleWorld.
+
+*** seven setup master
+7. Finally, we are setting the TPortal3D TPostcard to be the link to the entire RecurseWorld space.
+
+Again, this method can exist anywhere, all you need is a reference to the CroquetHarness and the names of the Island constructer classes.
+
+** The Croquet Object
+Of course, Islands are made up of a collection of objects that know how to display themselves to the users, know how to react to user events, and know how to express behaviors over time. 
+
+We have already been introduced to a number of objects when we created the SimpleWorld and the RecurseWorld above. 
+
+Let's dive in even deeper and examine one of these Croquet objects.
+
+The object we are interested in is the TDragCube, which is a simple subclass of TCube. 
+
+The TCube is basically a 6-sided parallelogram, not necessarily a cube, though that is its default. 
+
+The TCube only knows how to render itself in 3D. 
+
+It has no behaviors and cannot handle events on its own. 
+
+The major addition that TDragCube brings is that it adds event handling to the base TCube class that allows the user to drag the TDragCube around by any of its sides (hence the name). 
+
+We will first look at TCube and then at how we extend TCube with TDragCube.
+
+
+*** TCube
+
+A TCube is one of the simplest objects in Croquet. 
+It is a subclass of TPrimitive, which is a class that provides management of a number of visual properties like materials and transparency. 
+
+A TPrimitive is in turn a subclass of TFrame, which is the base class of all 3D rendered objects in Croquet. 
+
+The interesting aspects of a TCube are in how it initializes it data and how it renders it.
+
+**** TCube Initialize
+
+The TCube #initialize method provides us with a default 1x1x1 unit cube as well as setting up additional support objects.
+
+#+BEGIN_EXAMPLE
+0.	TCube>>#initialize
+1.		super initialize.
+2.		extent :=Vector3 x: 1.0 y: 1.0 z: 1.0.
+3.		location := Vector3 x: 0.0 y:0.0 z:0.0.
+4.		self initBounds.
+5.		changed := true.
+6.		self update.
+#+END_EXAMPLE
+
+All #initialize methods of an object are called implicitly by the class>#new method. 
+This means we do not have to call it ourselves, it is already taken care of. 
+
+**** one tcube
+1. Since a TCube is ultimately a subclass of TFrame, we need to ensure that the TFrame initialize is taken care of, so we have to call it explicitly inside of the TCube initialize.
+
+**** two tcube
+2. We need to specify the default size, or extent, of the cube, which in this case is 1x1x1.
+**** three tcube
+3. We set the default location to be 0.0@0.0@0.0. This location is different from the object’s translation, and is actually added to that translation when rendering.
+**** four tcube
+
+4. We use a bounding sphere as a first approximation to the object. 
+This sphere is used both to determine when we can cull the object from the scene when rendering it and 
+to determine if the users event pointer might intersect with the object. 
+We need to compute this bound sphere and we do it in the TCube>>#initBounds as below:
+
+#+BEGIN_EXAMPLE
+TCube>>initBounds
+
+	boundSphere := TBoundSphere localPosition: location 
+ 		radius: (extent length)/2.
+	boundSphere frame: self.
+#+END_EXAMPLE
+
+
+The boundSphere is constructed using the TBoundSphere class with arguments of location - the same location described above - and the radius of the resulting sphere, 
+which in this case will be the same as from the center of the box to any one of the corners. 
+Finally, we set: boundSphere frame: self to have the new boundSphere point back to the original TFrame object.
+
+
+**** five tcube
+5. We set the changed variable to be true to indicate that we have modified the shape of the TCube.
+
+**** six tcube
+ Finally, we send: self update to construct the structure of the TCube to prepare it to be rendered. 
+The #update method, though somewhat long, does nothing more than constructs the vertices, faces, normals and texture coordinates required to render the new TCube.
+
+#+BEGTCube>>#update
+
+	| dx dy dz x y z |
+
+	dx := extent x/2.0.
+	dy := extent y/2.0.
+	dz :=  extent z/2.0.
+	x :=  location x.
+	y :=  location y.
+	z :=  location z.
+
+	vertices := Vector3Array new: 8.
+	vertices at: 1 put: (Vector3 x: x+(dx negated) y: y+(dy negated) z: z+dz).
+	vertices at: 2 put: (Vector3 x: x+dx y: y+(dy negated) z: z+dz).
+	vertices at: 3 put: (Vector3 x: x+dx y: y+ dy z: z+dz).
+	vertices at: 4 put: (Vector3 x: x+(dx negated) y: y+dy z: z+dz).
+
+	dz := dz negated.
+
+	vertices at: 5 put: (Vector3 x: x+(dx negated) y: y+(dy negated) z: z+dz).
+	vertices at: 6 put: (Vector3 x: x+dx y: y+(dy negated) z: z+dz).
+	vertices at: 7 put: (Vector3 x: x+dx y: y+ dy z: z+dz).
+	vertices at: 8 put: (Vector3 x: x+(dx negated) y: y+dy z: z+dz).
+
+	normals := Vector3Array new: 6.
+	normals at: 1 put: (Vector3 x: 0.0 y: 0.0 z: 1.0).
+	normals at: 2 put: (Vector3 x: 0.0 y: 0.0 z: -1.0).
+	normals at: 3 put: (Vector3 x: 1.0 y: 0.0 z: 0.0).
+	normals at: 4 put: (Vector3 x: -1.0 y: 0.0 z: 0.0).
+	normals at: 5 put: (Vector3 x: 0.0 y: 1.0 z: 0.0).
+	normals at: 6 put: (Vector3 x: 0.0 y: -1.0 z: 0.0).
+
+	quadFaces := #(1 2 3 4    8 7 6 5    2 6 7 3   1 4 8 5   4 3 7 8   1 5 6 2) asIntegerArray.
+	txtCoords := Vector2Array new: 4.
+	txtCoords at: 1 put: (Vector2 x: 1.0 y: 0.0).
+	txtCoords at: 2 put: (Vector2 x: 0.0 y: 0.0).
+	txtCoords at: 3 put: (Vector2 x: 0.0 y: 1.0).
+	txtCoords at: 4 put: (Vector2 x: 1.0 y: 1.0).
+	self resetDisplayList.
+	changed := false.IN_EXAMPLE
+
+#+END_EXAMPLE
+
+
+**** TCube renderPrimitive
+
+#+BEGIN_EXAMPLE
+renderPrimitive: ogl
+	| faceCount uv tc |
+
+	changed
+		ifTrue: [self update].
+	uv := 1@1.
+	self texture ifNotNil:[uv := self texture uvScale.].
+	faceCount := 1.
+
+	ogl glBegin: GLQuads.
+	normals do:[ :norm |
+		ogl glNormal3fv: norm.
+		1 to: 4 do:[ :cnt |
+			tc := (txtCoords at: cnt) copy.
+			tc x: (tc x*uv x) y:(tc y*uv y).
+			ogl glTexCoord2fv: tc;
+ 			glVertex3fv: (vertices at:
+ 				(quadFaces at:  faceCount)).
+			faceCount := faceCount+1.].].
+	ogl glEnd.
+#+END_EXAMPLE
+
+At this point, the important thing to notice is that #renderPrimitive, as well as all render methods in Croquet, are handed an interface to OpenGL as an argument to the method. 
+The OpenGL methods called here are the same ones that we would call using any other language or interface. 
+Basically, a Croquet object has full access to an extremely powerful graphics capability and has full control of the engine. 
+We won’t go into detail about what is going on with this rendering, but there are quite a number of OpenGL resources you can use to help.
+
+**** TCube pick
+
+Croquet objects also need to know how the will get picked by the user. 
+That is, when the user attempts to select them with a pointer, the object has the responsibility of determining if the pointer has actually selected it. 
+This is known as a “hit test”. 
+The #pick: method is only called if the pointer proves to have already intersected the bounding box, so we already know that the pointer is pretty close to the object. 
+In the case of a TCube, we need to determine if the pointer has intersected with any of the six sides. The code for this is:
+
+#+BEGIN_EXAMPLE
+TCube>>#pick: pointer
+
+	| faceCount |
+	faceCount := 1.
+	normals do: [ :norm |	
+		(pointer pickQuad: norm 
+ 			q1: (vertices at: (quadFaces at: faceCount))
+			q2: (vertices at: (quadFaces at: faceCount+1)) 
+			q3: (vertices at: (quadFaces at: faceCount+2))
+			q4: (vertices at: (quadFaces at: faceCount+3)))  
+ 		ifTrue:[^ true].
+		faceCount := faceCount+4.].
+	^ false.
+#+END_EXAMPLE
+
+
+*** TDragCube
+
+The only difference between the TCube and the TDragCube is that the TDragCube can be dragged around by any of its surfaces in any direction that is parallel to that selected surface. 
+Basically, it is a TCube that knows how to handle events.
+
+The first things we need to do is set what color we want the TDragCube to be in its default state. This is pretty simple:
+
+#+BEGIN_EXAMPLE
+TDragCube>>#setColor: bc
+ 
+	| mat |
+ 
+	mat := TMaterial new.
+	mat color: bc.
+	self material: mat.
+	baseColor := bc.
+#+END_EXAMPLE
+
+The argument is a vector color (or at least a four element vector that is coerced to be a vector color). 
+We generate a new TMaterial object, which contains the information about how the surface of our cube will be rendered. 
+We then set the color of the new TMaterial to be the value of the argument and we set the instance variable baseColor equal to the argument as well. 
+You will surely recall in our discussion of the RecurseWorld>>#initialize in section 5 of the code, that we set the color of each of the TDragCubes in that scene using just this method.
+
+The next thing we need to do is to let the Croquet system know that this object is capable of handling events and what those events are. 
+To do that, any object that handles events must provide the #eventMask method. 
+In this case, the TDragCube can handle both pointer over and pointer down events.
+
+#+BEGIN_EXAMPLE
+TDragCube>>#eventMask
+ 
+	^ EventPointerOver bitOr: EventPointerDown.
+#+END_EXAMPLE
+
+The only event that TDragCube does not handle is the EventKeyboard. 
+Since we are handling multiple kinds of events, we need to or these event values together using #bitOr:. 
+Each of these events uses a different bit, or location in a byte. 
+The EventKeyboard uses bit 1, so its value is 1 (which is imply the value of the binary number 0001), 
+the EventPointerDown uses bit 2, so its value is 2 (in binary 0010), 
+and the EventPointerOver uses bit 3, so its value is 4 (which is simply the value of the binary number 0100). 
+In this case, we are not using the keyboard, so we need to compute the bitwise or of EventPointerOver and EventPointerDown which is binary 0110 or 6 in decimal. 
+In the end, all this really means to Croquet is the object will handle any pointer over or pointer down events.
+
+Since the TDragCube can now respond to events when the pointer moves on top of it and leaves it, we need to code these. 
+The first method, TDragCube>>#pointerEnter: event, does nothing more than changes the color of the cube to the standard default TButton overColor 
+that is used throughout Croquet when the user moves the pointer over the TDragCube. 
+This color simply demonstrates to the user that this object can respond to user events.
+
+#+BEGIN_EXAMPLE
+
+TDragCube>>#pointerEnter: event
+
+	material color: TButton overColor.
+	self material: material.
+
+#+END_EXAMPLE
+
+If the user moves the pointer away from the TDragCube, then the TDragCube>>#pointerLeave:event method is called, 
+which simply returns the cube to its original base color. 
+You can see this in action by moving your pointer over any TDragCube and then moving it off again. 
+Note that the argument to this method - event, actually a CroquetEvent - is simply left unused. 
+It actually contains a large amount of information about where the cursor is over the object that is extremely useful for more complex interactions, 
+such as the ones described later one.
+
+#+BEGIN_EXAMPLE
+
+TDragCube>>#pointerLeave: event
+
+	material color: baseColor.
+	self material: material.
+
+#+END_EXAMPLE
+
+Now things get interesting, because the user can actually start manipulating the TDragCube using the #pointerDown:, #pointerMove: and #pointerUp: events.
+
+#+BEGIN_EXAMPLE
+
+TDragCube>>#pointerDown: event
+
+	selectedPoint := event selection point.
+	norm := event selection normal.
+	material color: TButton downColor.
+	self material: material.
+#+END_EXAMPLE
+
+Starting with the #pointerDown: method, we see that it isn’t that much more complex than the #pointerEvent: event described above. 
+We now begin to use the event argument. 
+In this case, we are grabbing the event selection point, 
+which is the value of exactly where on the cube the pointer down event occurred and the event selection normal, 
+which is the normal vector at that same point. 
+These two values will be very important when we start moving the TDragCube around. 
+Finally, just as we set the material color with the #pointerEnter: method, we do the same, 
+but this time we use the default standard color of TButton downColor.
+
+We are now have everything we need to begin dragging the TDragCube around inside of its world. 
+As the user drags their pointer around inside of the space, 
+the TDragCube receives a #pointerMove: message, and the #pointerMove: method can then manipulate the position of the TDragCube to follow the pointer.
+
+
+#+BEGIN_EXAMPLE
+
+TDragCube>>#pointerMove: event
+
+	| delta  pointer |
+	pointer := event makePointer.
+	(pointer frame: self pickPlane: selectedPoint normal: norm)  
+ 	ifTrue:[
+		delta := selectedPoint - pointer selectedPoint.
+		self translation: self translation –   delta.
+	].
+#+END_EXAMPLE
+
+This method is actually a bit more complex than it might look at first sight. 
+Though we have already determined that the pointer has intersected with this object, we want to actually have the TDragCube follow it around in the plane defined by the selected surface. 
+We have already saved the initial selection point and normal when the #pointerDown: method was called, 
+now we need to use that information along with the changes to figure out how to translate the TDragCube. 
+
+The first thing we need to do is reconstruct the pointer, as we can’t actually hand a TPointer directly to an object. 
+The reason is that the TPointer used here is actually owned by a single user, and is not replicated and can’t actually exist inside of an Island. 
+The CroquetEvent event is a replicable object, and can be used to reconstruct the original pointer, which we do here with: pointer := event makePointer.
+
+Once we have the newly reconstructed pointer, we use it to determine if and where the pointer intersects a plane centered at the original selectedPoint with the original normal. 
+This is almost certain to be true, unless the plan is now somehow parallel to the pointer or even behind us. 
+If it is true, then we can compute how much we wish to move the TDragCube in this plane by subtracting the current selectedPoint from the new pointer selectedPoint. 
+
+Then, we subtract this value from the current translation of the TDragCube.
+
+When the user releases the pointer button, the TDragCube is sent the #pointerUp: message. 
+This message is identical to the #pointerLeave: message in that all it does is sets the TDragCube back to its original base color.
+
+#+BEGIN_EXAMPLE
+
+TDragCube>>#pointerUp: event
+
+	material color: baseColor.
+	self material: material
+
+#+END_EXAMPLE
+
+
+We did not cover the third element of Croquet object, how the object can express behaviors over time, but will do so in a later section.
+
+** The Croquet Harness
+
+The Croquet Harness manages the creation of the Croquet Islands, 
+finding and connecting to external replicated Islands, 
+the user’s input into Croquet and the rendering output of the system to the users screen. 
+
+It is the main entry point for creating new Islands and associating the Islands with the user i/o control objects. 
+
+This allows the Croquet system to be abstracted from the underlying support infrastructure. 
+
+The intent is that at some future point, all of the UI and presentation layers around Croquet go directly through the Croquet Harness to the underlying hardware. 
+
+In the mean time, the Croquet Harness is supported on top of both Morphic and Tweak. 
+
+The diagram below illustrates how Squeak runs cross-platform across Macintosh, Windows, and Linux, and the Croquet Harness in turn sits on top of Squeak:
+
+#+CAPTION: Croquet Harness
+#+NAME:   fig:Croquet_harness.jpg
+[[./img/Croquet_harness.jpg]]
+
+
+*** Harness class methods
+
+#+BEGIN_EXAMPLE
+cleanup
+
+3 timesRepeat:[
+	Processor activeIsland flushGlobals.
+	Transcript show:(TIsland allInstances do:[:i | i flushGlobals.]);cr. 
+	Transcript show:(TFarRef allInstances do:[:fr | fr destroy]);cr.
+	Transcript show:(CroquetHarness allInstances do:[:ch | ch destroy]);cr.
+	Transcript show:(TAvatarUser allInstances do:[:au | au destroy]);cr.
+	Transcript show:(TSimpleController allInstances do:[:sc | sc destroy]);cr.
+	Transcript show:(ScriptMessageSend allInstances do:[:sms | sms terminateScript]);cr.
+	Transcript show:(Smalltalk garbageCollect);cr.
+]
+
+#+END_EXAMPLE
+
+#+BEGIN_EXAMPLE
+defaultBroadcaster
+	^'http://localhost:8080/broadcast'
+#+END_EXAMPLE
+
+#+BEGIN_EXAMPLE
+dispatcherAddress
+	^'127.0.0.1'
+#+END_EXAMPLE
+
+
+#+BEGIN_EXAMPLE
+initialize
+	"CroquetHarness initialize"
+	IslandArgumentCopier initialize.
+	Smalltalk addToShutDownList: self.
+#+END_EXAMPLE
+
+#+BEGIN_EXAMPLE
+shutDown: quitting
+	TFormManager default destroy.
+	TFormManager default: nil.
+#+END_EXAMPLE
+
+
+
+*** Harness accessing
+
+Here are the instance variables in alphabetical order.
+
+#+BEGIN_EXAMPLE
+activeSpace allowControllerAliasing avatar bounds cacheMgr contactPoint controllers dispatcher doRender event eventPointer embeddedApps enableIslandCache formMgr islandsByID islandsByName lastCameraTransform myEventMap ogl overlays postcard readyToRender redButtonPressed renderProcess snapshots systemIsland systemOverlay systemOverlayPortal task taskStack userID viewpoints viewPortal windowData yellowButtonPressed
+#+END_EXAMPLE
+
+
+*** Harness Embedded Apps
+
+
+#+BEGIN_EXAMPLE
+embeddedApps
+	^embeddedApps
+
+#+END_EXAMPLE
+
+#+BEGIN_EXAMPLE
+
+embeddedApps: aCollection
+	embeddedApps := aCollection
+#+END_EXAMPLE
+
+**** Harness update Embedded app
+
+#+BEGIN_EXAMPLE
+
+updateEmbeddedApp: appRef
+	| appName appClass appID app |
+	appID := appRef get: #appID.
+	(self embeddedApps includesKey: appID) ifTrue:[^self]. "app already exists"
+	appName := appRef get: #appName.
+	appClass := TEmbeddedApp appNamed: appName.
+	Transcript cr; show: 'Instantiating new ', appName asString, ' (', appClass name, ')'.
+	appClass ifNotNil:[
+		app := appClass instantiateEmbeddedApp: appRef.
+	].
+	app ifNil:[
+		Transcript cr; show: 'WARNING: No app created for ', appName asString.
+	] ifNotNil:[
+		app userID: userID.
+		self embeddedApps at: appID put: app
+	].
+
+#+END_EXAMPLE
+
+
+**** Harness update embedded apps in
+
+#+BEGIN_EXAMPLE
+updateEmbeddedAppsIn: anIsland
+	"Update the embedded apps in the given island"
+	| apps |
+	anIsland ifNil:[^nil].
+	"Transcript cr; show: 'Embedded app update request for ', anIsland."
+	apps := anIsland future at: #embeddedApps.
+	apps whenResolved:[
+		"Transcript cr; show: 'Embedded apps: ', apps value."
+		apps value ifNotNil:[apps value do:[:appRef| self updateEmbeddedApp: appRef]].
+	].
+	self runScript: #updateEmbeddedAppsIn: when:{anIsland. #updateEmbeddedApps}.
+
+#+END_EXAMPLE
+
+
+
+*** Harness Event Handling
+
+**** Harness dropFile
+
+#+BEGIN_EXAMPLE
+dropFile: aFile
+	"Handle a file dropped via the OS"
+	| form |
+	form := Form fromBinaryStream: aFile.
+	^self dropForm: form
+
+#+END_EXAMPLE
+
+
+**** Harness dropForm
+
+#+BEGIN_EXAMPLE
+dropForm: aForm
+	"Drop aForm in front of the camera"
+	| space island txtr tform aPosition size mat wnd |
+	size := aForm extent * 0.01.
+	"Grab both space and island"
+	space := self activeSpace.
+	island := self activeIsland.
+	tform := island future new: TForm.
+	tform future initialize: nil form: aForm mipmap: true shrinkFit: true extension: nil.
+	txtr := island future new: TTexture.
+	txtr future initializeWithTForm: tform.
+	txtr future aspect: size y / size x asFloat. 
+	txtr future extent: size.
+
+	mat := island future new: TMaterial.
+	mat future ambientColor: #(1 1 1 0.99) asFloatArray.
+	mat future diffuseColor: #(1 1 1 0.99) asFloatArray.
+	mat future emissiveColor: #(1 1 1 0.99) asFloatArray.
+
+	txtr future material: mat.
+
+	aPosition := avatar translation - (avatar lookAt * 10).
+	wnd := self makeWindow.
+	wnd future contents: txtr.
+	wnd future translation: aPosition.
+	wnd future rotationAroundY: avatar yaw.
+	space future addChild: wnd.
+
+
+#+END_EXAMPLE
+
+
+
+**** Harness keyDown
+
+In the code below, event is a CroquetEvent 
+
+#+BEGIN_EXAMPLE
+
+keyDown: anEvent
+
+	event timeStamp: anEvent timeStamp.
+	event buttons: anEvent buttons.
+	event keyValue: anEvent keyValue.
+	event avatar: avatar replica.
+	event shiftPressed: anEvent shiftPressed.
+	event controlKeyPressed: anEvent controlKeyPressed.
+	event selection: eventPointer selection.
+"if we are pointing to something then send the event to that, otherwise send to avatar"
+
+	eventPointer selectedTarget ifNotNil:[
+		(task doKeyDown: event)ifTrue:[ ^ self. ].
+	].
+
+	avatar keyDown: event.	
+#+END_EXAMPLE
+
+
+
+**** Harness keyStroke
+
+#+BEGIN_EXAMPLE
+keyStroke: anEvent
+
+	| controlWasPressed shiftWasPressed |
+	"XXXX: FIXME: Use the control and shift key bit from the last event to make 
+	scroll wheel events work correctly with those keys."
+	shiftWasPressed := event shiftPressed.
+	controlWasPressed := event controlKeyPressed.
+		event buttons: anEvent buttons.
+		event keyValue: anEvent keyValue.
+		event avatar: avatar replica.
+		event selection: eventPointer selection.
+	event controlKeyPressed: controlWasPressed.
+	event shiftPressed: shiftWasPressed.
+"if we are pointing to something then send the event to that, otherwise send to avatar"
+
+	eventPointer selectedTarget ifNotNil:[
+		(task doKeyStroke: event)ifTrue:[^ self.].
+	].
+
+	avatar keyStroke: event.	
+
+#+END_EXAMPLE
+
+
+
+
+**** Harness keyUp
+
+#+BEGIN_EXAMPLE
+
+keyUp: anEvent
+
+	event timeStamp: anEvent timeStamp.
+	event buttons: anEvent buttons.
+	event keyValue: anEvent keyValue.
+	event avatar: avatar replica.
+	event shiftPressed: anEvent shiftPressed.
+	event controlKeyPressed: anEvent controlKeyPressed.
+
+"if we are pointing to something then send the event to that, otherwise send to avatar"
+
+	eventPointer selectedTarget ifNotNil:[
+		(task doKeyUp: event) ifTrue:[ ^ self. ].
+	].
+
+	avatar keyUp: event.
+
+	
+#+END_EXAMPLE
+
+**** Harness mouseDown
+
+#+BEGIN_EXAMPLE
+
+mouseDown: evt
+
+	event timeStamp: evt timeStamp.
+	event shiftPressed: evt shiftPressed.
+	event controlKeyPressed: evt controlKeyPressed.
+" test for moving "
+	(evt controlKeyPressed not and:[evt yellowButtonChanged]) ifTrue:[ 
+		yellowButtonPressed := true.
+		avatar mouseDown: evt.
+	].
+" test for object selection "
+	evt redButtonChanged ifTrue:[
+		avatar updateCamera: ogl camera.
+		lastCameraTransform:= ogl camera globalTransform copy.
+		redButtonPressed := true.
+		eventPointer pointerDown: true.
+		self pointerXY: evt position.
+		event buttons: evt buttons.
+		event keyValue: 0.
+		event avatar: avatar replica.
+		event camera: ogl camera.
+		event selection: eventPointer selection.
+		task doPointerDown: event.
+	].
+
+
+#+END_EXAMPLE
+
+
+**** Harness mouseMove
+
+#+BEGIN_EXAMPLE
+mouseMove: evt
+
+	|  newCameraTransform |
+	self pointerXY: evt position.
+	event timeStamp: evt timeStamp.
+	event shiftPressed: evt shiftPressed.
+	event controlKeyPressed: evt controlKeyPressed.
+	yellowButtonPressed ifTrue:[
+		avatar mouseMove: evt.
+	].
+
+	redButtonPressed ifTrue:[
+		eventPointer pointerDown ifTrue: [
+			avatar updateCamera: ogl camera.
+			newCameraTransform := ogl camera globalTransform copy.
+			eventPointer selectedRayTransform: eventPointer localTransform.
+			eventPointer isOverlay ifFalse:[
+				eventPointer selectedCameraTransform ifNotNil:[
+					eventPointer selectedCameraTransform: lastCameraTransform orthoNormInverse * 					newCameraTransform * eventPointer selectedCameraTransform.
+				]
+			].
+			lastCameraTransform := newCameraTransform.
+"			eventPointer selectedCameraTransform: ogl camera globalTransform copy."
+			avatar laserControl:  eventPointer redButton: redButtonPressed.
+
+			event buttons: evt buttons.
+			event shiftPressed: evt shiftPressed.
+			event keyValue: 0.
+			event camera: ogl camera.
+			event avatar: avatar replica.
+			event selection: eventPointer selection.
+
+			task doPointerMove: event.
+		].
+	].
+
+#+END_EXAMPLE
+
+
+**** Harness mouseUp
+
+mouseUp: evt
+
+	event timeStamp: evt timeStamp.
+	event shiftPressed: evt shiftPressed.
+	event controlKeyPressed: evt controlKeyPressed.
+	evt yellowButtonChanged ifTrue:[
+		yellowButtonPressed := false.
+		avatar mouseUp: evt.
+	].
+	evt redButtonChanged ifTrue:[
+		eventPointer pointerDown ifTrue:[
+			eventPointer pointerDown: false.
+			(eventPointer selectedEventMask anyMask:TFrame eventPointerDown) ifTrue:[
+				avatar laserControl:  eventPointer redButton: false.
+				event buttons: evt buttons.
+				event shiftPressed: evt shiftPressed.
+				event keyValue: 0.
+				event avatar: avatar replica.
+				event selection: eventPointer selection.
+				event camera: ogl camera.
+				task doPointerUp: event.
+"after a #doPointerUp: we sent a #doPointerLeave: and force a pointer reset. This allows others to grab the object"
+				task doPointerLeave: event.
+				eventPointer resetTotal.
+			].
+		].
+		redButtonPressed := false.
+	].
+
+
+**** Harness pointerxy
+#+BEGIN_EXAMPLE
+pointerXY: pxy
+
+	ogl ifNil:[^self].
+	eventPointer localTransform: (ogl camera pointerXY: pxy).
+	avatar speedControl: (bounds center - pxy) / (bounds extent x 0.5) 
+			pointer:  eventPointer redButton: redButtonPressed.
+
+#+END_EXAMPLE
+note, the x multiplication is an asterisk in reality. bug in DOC
+
+*** Harness initialize
+**** Harness initialize createislandnamed
+
+#+BEGIN_EXAMPLE
+createIsland: islandClass named: aString
+	"Create a new island. islandClass must be a class that is used to generate the contents of the TIsland. aString is a name for the router/island that allows another user to identify it. aBlock is executed upon completion and existence of the island. This is used to do additional setup with the island."
+	| p router controller id|
+	id := islandClass islandID.
+
+	"if a controller for this island has already been registered, just use that"
+	allowControllerAliasing ifTrue:[
+		controller := controllers detect:[:cc| cc sessionID = id and:[cc island == nil]] ifNone:[nil].
+		controller ifNotNil:[^self createIsland: islandClass named: aString using: controller].
+	].
+
+	"Create the dispatcher for any local islands we'd like to host the router for"
+	dispatcher ifNil:[
+		dispatcher := TExampleDispatcher new.
+		dispatcher listenOn: 0. "wildcard port"
+		dispatcher autoCreate: false.
+	].
+	"@@@@ FIXME: This is clearly not the way to do it @@@@"
+	router := TSimpleRouter new.
+	true ifTrue:[router log: Transcript].
+	router addUserName: 'foo' password: 'bar'.
+	dispatcher addRouter: router id: id.
+	
+	contactPoint ifNil:[
+		contactPoint := TContactPointWS new.
+		contactPoint hostName: self class defaultBroadcaster.
+		contactPoint start.
+		].
+	
+	contactPoint addBroadcast:(TContact new 
+		address: (NetNameResolver addressForName: self class dispatcherAddress) "dispatcher address" 		port: dispatcher port 
+		id: id name: aString).
+
+	"Create the controller"
+	controller := TSimpleController new.
+	controller connectTo: dispatcher address port: dispatcher port sessionID: id.
+	self addController: controller.
+	p := controller login: 'foo' password: 'bar'.
+	p wait. "not good style but easier for the setup"
+	p := controller join.			"receive messages"
+	p wait. "see above"
+	controller backDoor: (dispatcher routers at: id).
+	^self createIsland: islandClass named: aString using: controller
+
+#+END_EXAMPLE
+
+
+
+**** Harness initialize createislandnamedusing 
+
+
+#+BEGIN_EXAMPLE
+
+createIsland: islandClass named: aString using: controller
+	"Create a new island. islandClass must be a class that is used to generate the contents of the TIsland. aString is a name for the router/island that allows another user to identify it. controller is the controller to use for the island"
+	| island id fileName file data sync p |
+	id := islandClass islandID.
+	controller heartbeat: 20.
+	controller beServer.	"act as server"
+
+	"Decide whether we need to recreate the island"
+	self enableIslandCache ifTrue:[
+		fileName := islandClass name,'.c3d'.
+		file := [self cacheDirectory readOnlyFileNamed: fileName] 
+			on: FileDoesNotExistException 
+			do:[:ex| ex return: nil].
+		file ifNotNil:[
+			"Load island from file"
+			file binary.
+			[data := file contents] ensure:[file close].
+			island := [controller restore: data] on: Error do:[:ex|
+				(UIManager default 
+					chooseFrom: #('Ignore' 'Debug') 
+					title: 'Could not load ', fileName,':\' withCRs, ex description) = 2
+						ifTrue:[Processor activeProcess debug: ex signalerContext 
+									title: ex description  full: true].
+				ex return: nil.
+			].
+			island ifNotNil:[
+				"Ask the controller to update the router's time stamp"
+				p := controller routerStamp: (island get: #time).
+				p wait. "until the new time base is in effect"
+			].
+		].
+	].
+	island ifNotNil:[controller island: island].
+	island ifNil:[
+		"Create a new island"
+		island := controller newIsland. "Create a new island handled by the controller"
+		"the island must have the same id/name as the router to generate postcards"
+		island future id: id name: aString. 
+		sync := island future new: islandClass.
+		self enableIslandCache ifTrue:[
+			sync wait.
+			"Make sure we don't interfere with render - render may hold a lock on the island which will not get released since this is the main thread being expected to signal readyToRender. Therefore we signal readyToRender right here to force it to render if a render operation was pending (if not, we fall right through this code)."
+			readyToRender signal.
+			readyToRender wait.
+			data := controller snapshot.
+			file := self cacheDirectory forceNewFileNamed: fileName.
+			file binary.
+			[file nextPutAll: data] ensure:[file close].
+		].
+	].
+	"self updateEmbeddedAppsIn: island."
+	islandsByName at: aString put: island.
+	islandsByID at: id put: island.
+
+	^island
+#+END_EXAMPLE
+
+
+**** Harness initialize destroy
+
+
+#+BEGIN_EXAMPLE
+destroy
+
+	"embeddedApps do:[:app| app destroy]."
+	ogl ifNotNil:[ogl destroy].
+	ogl := nil.
+	controllers ifNotNil:[
+		controllers do:[:each| each destroy. ].
+	].
+	controllers := nil.
+	contactPoint ifNotNil:[contactPoint destroy].
+	dispatcher ifNotNil:[dispatcher destroy].
+
+#+END_EXAMPLE
+
+**** Harness initialize initialize
+
+#+BEGIN_EXAMPLE
+initialize
+	| seed |
+	"Not really needed but a good thing to do for sanity checks and testing"
+	FileDirectory addCroquetMimeTypes.
+	"Make sure the current island's random is properly seeded"
+	seed := ByteArray new: 128.
+	(TCryptoRandom gatherEntropy: seed) ifFalse:[
+		"Raise a warning about the poor quality of entropy"
+		self inform: ' 
+WARNING: SECURITY PROBLEM DETECTED!
+ 
+This platform (', Smalltalk platformName, ') appears to have no good source
+of entropy available. Since this DRAMATICALLY lowers the
+quality of encryption we recommend bugging the platform
+maintainer to work with the Croquet team to fix this problem.
+ '.
+	].
+self break.
+	Island default randomStream seedVector: seed.
+	formMgr := self initializeFormManager.
+	cacheMgr := formMgr cacheManager. "share it"
+	enableIslandCache := false.
+	controllers := OrderedCollection new.
+	islandsByName := Dictionary new.
+	islandsByID := Dictionary new.
+	doRender := false.
+	readyToRender := Semaphore new.
+	overlays := #().
+	eventPointer := TPointer new.
+	redButtonPressed := false.
+	yellowButtonPressed := false.
+	snapshots := OrderedCollection new.
+	userID := (TObjectID for: 'User').
+	event := CroquetEvent new.
+	event userID: userID.
+	allowControllerAliasing := false.
+	self initializeAvatar.
+	self setupLocal.
+	task := TTaskMain new.
+	task harness: self.
+	embeddedApps := Dictionary new.
+
+#+END_EXAMPLE
+
+
+**** Harness initialize avatar
+
+#+BEGIN_EXAMPLE
+
+initializeAvatar
+	avatar := TAvatarUser new.
+	avatar userID: userID.
+	avatar harness: self.
+	avatar snapshots: snapshots.
+	avatar loadAvatar: 'Content/Avatars/WhiteRabbit.mdl'.
+
+#+END_EXAMPLE
+
+
+**** Harness initialize form manager
+
+#+BEGIN_EXAMPLE
+
+initializeFormManager
+	"Initialize the form manager. Subclasses may override this method to provide other form managers."
+	TFormManager default destroy.
+	TFormManager default: nil.
+	^TFormManager default.
+
+#+END_EXAMPLE
+
+
+**** Harness initialize localFrameorcreate
+#+BEGIN_EXAMPLE
+loadFrame: fileName orCreate: aClass
+	"Try to load the dungeon from cache"
+	| file island portal reader info label bar |
+	info := 'Loading ', fileName.
+	label := StringMorph new contents: info.
+"	self addMorphFront: label."
+"	label position: self position."
+	bar := [:aString| label contents: aString. World doOneCycleNow].
+
+	file := [FileStream readOnlyFileNamed: fileName] 
+			on: FileDoesNotExistException 
+			do:[:ex| ex return: nil].
+	file ifNotNil:[
+		[
+			reader := TIslandReader new.
+			reader progressBar: bar.
+			reader defaultInfo: info.
+			island := [reader readObjectFrom: file] 
+				on: Error do:[:ex| ex return: nil].
+			island ifNotNil:[
+				portal := island portal. 	
+			].
+		] ensure:[file close].
+	].
+	portal ifNil:["no cached version - recreate from scratch"
+		island := TIsland new.
+		island scheduler: (island new: ScriptScheduler).
+		island name: aClass name.
+		portal := island new: aClass.
+		island portal: portal.
+		file := FileStream forceNewFileNamed: fileName.
+		[	
+			self saveIsland: island on: file. 
+		] ensure:[
+			file close.
+		].
+	].
+	label delete.
+	^portal.
+
+#+END_EXAMPLE
+
+
+**** Harness initialize setupLocal
+
+
+
+#+BEGIN_EXAMPLE
+setupLocal
+	| localController sop |
+
+	localController := TLocalController new.
+	localController join. 	"request messages"
+	localController heartbeat: 20.
+	self addController: localController.
+	systemIsland := localController newIsland.
+
+	"make a portal inside the local island"
+	viewPortal := systemIsland future new: TPortal.
+	systemIsland future at: #portal put: viewPortal.
+
+	"make system overlay inside the local island"
+	systemOverlay := systemIsland future new: TSystemSpace.
+	systemOverlayPortal := systemIsland future new: TPortal.
+	sop := systemOverlay future postcard.
+
+	sop whenResolved:[
+		
+		systemOverlayPortal future postcardLink: sop value.
+		self addIsland: systemIsland postcard: sop value.
+	].
+"	island future at: #systemOverlay put: systemOverlay."
+	postcard := TPostcard new routerAddress: nil "don't know what it is"
+				id: nil "don't know what it is"
+				name: 'Master' 
+				viewpointName: #masterSpace.
+	viewPortal future postcardLink: postcard.
+
+#+END_EXAMPLE
+
+
+**** Harness initialize setupMaster
+#+BEGIN_EXAMPLE
+
+setupMaster
+	| space sync island portal spc pc rportal rpc portal3D rspace rspc rIsland |
+
+	island := self createIsland: SimpleWorld named: 'Master'.
+
+	space := island future at: #masterSpace.
+	portal := island future at:#portal1.
+	portal3D := island future at:#portal3D.
+	spc := space future postcard.
+	pc := portal future postcard.
+	
+	spc whenResolved:[
+		self addIsland: island postcard: spc value.
+		
+
+
+	rIsland := self createIsland: RecurseWorld named: 'Recurse'.
+	rspace := rIsland future at: #recurseSpace.
+	rspc := rspace future postcard.
+	
+	rportal := rIsland future at: #portal1.
+	
+	rpc := rportal future postcard.
+
+	pc whenResolved:[
+		rpc whenResolved:[
+			self addIsland: rIsland postcard: rpc value.
+			portal future postcardLink: rpc value.
+			rportal future postcardLink: pc value.
+		].
+	].
+
+	rspc whenResolved:[
+		portal3D future postcardLink: rspc value.
+	].
+
+
+
+	sync := viewPortal future postcardLink: spc value.
+		sync whenResolved:[doRender := true]. "ready to render"
+
+	]
+
+#+END_EXAMPLE
+
+
+
+**** Harness initialize setupMyMaster
+
+#+BEGIN_EXAMPLE
+
+setupMyMaster
+	| entry island  pc portal portal3D  rIsland rportal rpc rspace rspc space spc  sync   |
+
+	island := self createIsland: MySimpleWorld named: 'MyMaster'.
+
+	space := island future at: #masterSpace.
+	portal := island future at:#portal.
+	portal3D := island future at:#portal3D.
+
+
+	spc := space future postcard.
+	pc := portal future postcard.
+	
+	spc whenResolved:[
+		self addIsland: island postcard: spc value.
+		sync := viewPortal future postcardLink: spc value.
+		sync whenResolved:[
+ 			doRender := true]]. "ready to render"
+		
+
+	rIsland := self createIsland: RecurseWorld named: 'Recurse'.
+	postcard := TPostcard new routerAddress: nil "don't know what it is"
+				id: nil "don't know what it is"
+				name: 'MyMaster' 
+				viewpointName: #mainEntry.
+self break.
+	self  viewPortal future postcardLink: postcard.
+	self findViewpointByPostcard: postcard.
+	self enableIslandCache: false.
+
+
+	rspace := rIsland future at: #recurseSpace.
+	rspc := rspace future postcard.
+	rportal := rIsland future at: #portal1.
+	rpc := rportal future postcard.
+
+
+	entry := island future at: #mainEntry.
+	pc := entry future postcard.
+	pc whenResolved:[self addIsland: island postcard: pc value.].
+
+
+	self  makeSnapshot: (island future at: #mainEntry) angle: 0 
+		translation:(Vector3 x: 0 y: 0 z: 0).
+
+
+	"Drop into the intro world"
+	pc := entry future postcard.
+
+
+	pc whenResolved:[
+		rpc whenResolved:[
+			self addIsland: rIsland postcard: rpc value.
+			portal future postcardLink: rpc value.
+			rportal future postcardLink: pc value.
+		].
+	].
+
+rspc whenResolved:[
+		portal3D future postcardLink: rspc value.
+	].
+
+
+#+END_EXAMPLE
+
+
+**** Harness initialize setupTCubeMaster
+
+#+BEGIN_EXAMPLE
+setupTCubeMaster
+	| entry island pc portal   space spc  sync   |
+
+	island := self createIsland: MyTCubeWorld named: 'MyTCubeWorld'.
+
+"A TSpace object acts as the root render frame. It is the ultimate container, and is the entry point to a render tree. TSpace objects are contained in CroquetPlace objects, and can be linked via portals. "
+	space := island future at: #masterSpace.
+
+"TPortal is used to connect and see between TSpace objects. A TPortal has a link to another TPortal which in turn is embedded in another space. If the TPortal is linked back to itself, which is the default, it is treated as a mirror."
+	portal := island future at:#portal1.
+
+"TPostCard is used to find a Croquet router. "
+	spc := space future postcard.
+	pc := portal future postcard.
+
+
+
+
+	spc whenResolved:[
+		self addIsland: island postcard: spc value.
+		sync := viewPortal future postcardLink: spc value.
+		sync whenResolved:[
+ 			doRender := true]]. "ready to render"
+		
+"TPostCard is used to find a Croquet router. "
+	postcard := TPostcard new routerAddress: nil "don't know what it is"
+				id: nil "don't know what it is"
+				name: 'MyTCubeWorld' 
+				viewpointName: #mainEntry.
+
+	self  viewPortal future postcardLink: postcard.
+	self findViewpointByPostcard: postcard.
+	self enableIslandCache: false.
+
+
+	entry := island future at: #mainEntry.
+	pc := entry future postcard.
+	pc whenResolved:[self addIsland: island postcard: pc value.].
+
+
+	self  makeSnapshot: (island future at: #mainEntry) angle: 0 
+		translation:(Vector3 x: 0 y: 0 z: 0).
+
+
+
+
+
+#+END_EXAMPLE
+
+
+*** Harness Islands
+
+**** Harness Islands activeIsland 
+
+
+
+
+#+BEGIN_EXAMPLE
+
+activeIsland
+	"Answer the island we're currently on"
+	^self activeSpace island
+#+END_EXAMPLE
+
+**** Harness Islands addIsland Postcard
+
+#+BEGIN_EXAMPLE
+addIsland: isl postcard: pc
+
+	| key |
+	(key := pc routerName) ifNotNil:[islandsByName at: key put: isl].
+	(key := pc routerID) ifNotNil:[islandsByID at: key put: isl].
+
+
+#+END_EXAMPLE
+
+**** Harness Islands enableIslandCache Get
+
+#+BEGIN_EXAMPLE
+enableIslandCache
+	^enableIslandCache
+
+#+END_EXAMPLE
+
+**** Harness Islands enableIslandCache Set
+#+BEGIN_EXAMPLE
+enableIslandCache: aBool
+	enableIslandCache := aBool.
+
+#+END_EXAMPLE
+
+**** Harness Islands findContactByPostcard 
+#+BEGIN_EXAMPLE
+findContactByPostcard: pc
+	| contact |
+
+	contactPoint ifNil:[
+		contactPoint := TContactPointWS new.
+		contactPoint hostName: self class defaultBroadcaster.
+		contactPoint start.
+		].
+	pc routerAddress ifNil:["indicates that this is a LAN contact"
+		"Grab most recent contact"
+		pc routerID ifNotNil:["first by ID"
+			contact := contactPoint contactsByID at: pc routerID ifAbsent:[nil].
+		].
+		contact ifNil:["then by name"
+			contact := contactPoint contactsByName at: pc routerName ifAbsent:[nil].
+		].
+		contact ifNil:[^nil]. "still waiting for a contact"
+
+		contact setupContact.
+		self addController: contact controller.
+		self addIsland: contact controller island postcard: pc.
+		^ contact controller island.
+	] ifNotNil:[
+		"go out and find the contact on the WAN"
+	].
+	^ nil.
+
+#+END_EXAMPLE
+
+**** Harness Islands findIslandByPostcard 
+#+BEGIN_EXAMPLE
+
+findIslandByPostcard: pc
+	| island |
+
+	island := islandsByID at: pc routerID ifAbsent:[nil].
+	island ifNil:[island := islandsByName at: pc routerName ifAbsent:[nil]].
+	^ island.
+#+END_EXAMPLE
+
+
+
+**** Harness Islands findViewpointByPostcard
+
+#+BEGIN_EXAMPLE
+
+findViewpointByPostcard: pc
+
+	| island rval |
+	"Find the island"
+	island := self findIslandByPostcard: pc.
+	island ifNil:["if not here, try to find it on the net"
+		postcard := pc copy.
+		^nil].
+	"Try to resolve by viewpoint ID"
+	pc viewpointID ifNotNil:[
+		rval := island send:[ :isl | isl lookup: pc viewpointID].
+		rval ifNotNil:[^rval asFarRef].
+	].
+	"Otherwise use viewpoint name"
+	rval := island send:[ :isl | isl at: pc viewpointName].
+	^ rval ifNotNil:[rval asFarRef].
+
+#+END_EXAMPLE
+
+**** Harness Islands saveIsland
+
+#+BEGIN_EXAMPLE
+
+saveIsland: island on: file
+	| writer |
+	writer := TIslandWriter new.
+
+	"Prepare the project for saving"
+	island portal signal: #shutDownIsland with: false.
+	island scheduler run.
+	"Checkpoint project"
+	Cursor wait showWhile:[
+		[writer snapshot: island] ensure:[
+			"Start the project again"
+			island project signal: #startUpProject with: false.
+		].
+	].
+	writer failed ifTrue:[^self inform: 'Checkpoint failed'].
+	Cursor write showWhile:[writer saveObjectOn: file].
+	island croquet: self.
+
+#+END_EXAMPLE
+
+
+*** Harness Messages
+****  Harness Messages MakeWindow
+
+#+BEGIN_EXAMPLE
+makeWindow
+	windowData ifNil:[windowData := TIslandCopier new export: TWindow new].
+	^TIslandCopier new import: windowData to: self activeSpace island.
+
+#+END_EXAMPLE
+
+****  Harness Messages step
+#+BEGIN_EXAMPLE
+
+step
+	| island |
+
+	postcard ifNotNil:[
+
+		island := self findIslandByPostcard: postcard.
+		island ifNil:[island := self findContactByPostcard: postcard.].
+		island ifNotNil:[
+			postcard := nil.
+			doRender ifFalse:[self startRender].
+		].
+	].
+
+	"Yield the processor to the O.S. at least once per frame;
+	 this allows background processes (e.g. Gecko) to get at least a few cycles."
+	ProcessorScheduler relinquishProcessorForMicroseconds:1000.
+
+	renderProcess ifNil:[
+		controllers do:[:each| each critical:[each processMessages]].
+	].
+
+	(Smalltalk platformName = 'Win32') ifTrue: [
+		ProcessorScheduler relinquishProcessorForMicroseconds: 1000.
+	].
+	formMgr step.
+	avatar updateUser.
+
+#+END_EXAMPLE
+
+
+
+*** Harness private
+
+
+
+**** Harness private myEventMap
+
+#+BEGIN_EXAMPLE
+
+myEventMap
+	^myEventMap
+#+END_EXAMPLE
+
+**** Harness private myEventMap Set
+
+#+BEGIN_EXAMPLE
+myEventMap: aMap
+	myEventMap := aMap
+
+#+END_EXAMPLE
+
+
+
+*** Harness Render
+
+
+
+**** Harness Render aboutToRender
+
+#+BEGIN_EXAMPLE
+aboutToRender
+
+	"This is an extension hook for subclasses.
+      Called in each render cycle, after avatar/camera position update 
+	 and just before the render: treewalk of the visible frame tree.
+	 It is called during the locked-down phase of render,
+	 so methods should be quick and may not change the replicated state.
+	 (Originally used to update the avatar's OpenAL listener position
+	 in the audio harness to match the avatar's current spatial position.)"
+
+	self signal: #aboutToRender.
+
+#+END_EXAMPLE
+
+**** Harness Render bounds
+#+BEGIN_EXAMPLE
+bounds
+	^bounds
+
+#+END_EXAMPLE
+
+
+**** Harness Render bounds set
+
+#+BEGIN_EXAMPLE
+
+bounds: bnds
+	
+
+	| xform |
+
+	ogl ifNil:[
+		ogl := OpenGL newIn: bnds. 	
+		ogl ifNil: [self error: 'Cannot initialize OpenGL.' ].
+		ogl harness: self.
+		ogl formManager: TFormManager default.
+	] ifNotNil:[ 
+		xform := ogl camera ifNotNil: [ogl camera localTransform.].
+		ogl := ogl bufferRect: bnds. 
+	].
+
+	bounds := bnds  translateBy: bnds origin negated.
+	ogl camera: TCamera new.
+	ogl avatar: avatar.
+	ogl camera bounds: bounds.
+	xform ifNotNil:[ ogl camera localTransform: xform.].
+	ogl camera initFrustum: ogl.
+	eventPointer parent: ogl camera.
+	viewPortal ifNotNil:[viewPortal send:[ :vp | vp bounds: bounds.]].
+	systemOverlayPortal ifNotNil:[systemOverlayPortal send:[ :so | (so resolveViewpoint:ogl) send:[ :spc | spc bounds: bounds.].].].
+
+#+END_EXAMPLE
+
+
+**** Harness Render boundssubbounds
+
+#+BEGIN_EXAMPLE
+
+bounds: bnds subBounds: sbnds
+	
+	| sbounds |
+	ogl ifNil:[
+		ogl := OpenGL newIn: bnds. 	
+		ogl harness: self.
+		ogl formManager: TFormManager default.
+	] ifNotNil:[ ogl := ogl bufferRect: bnds. ].
+
+	bounds := bnds  translateBy: bnds origin negated.
+	sbounds := sbnds  translateBy: sbnds origin negated.
+	ogl camera: TCamera new.
+	ogl avatar: avatar.
+	ogl camera bounds: bounds.
+	ogl camera subBounds: sbounds.
+	ogl camera initFrustum: ogl.
+	eventPointer parent: ogl camera.
+	viewPortal ifNotNil:[viewPortal send:[ :vp | vp bounds: bounds.]].
+	systemOverlayPortal ifNotNil:[systemOverlayPortal send:[ :so | (so resolveViewpoint:ogl) send:[ :spc | spc bounds: bounds.].].].
+#+END_EXAMPLE
+
+
+
+**** Harness Render camera
+#+BEGIN_EXAMPLE
+
+camera
+	^ogl camera
+#+END_EXAMPLE
+
+
+**** Harness Render doRender
+#+BEGIN_EXAMPLE
+doRender
+
+	^ doRender.
+
+#+END_EXAMPLE
+
+
+**** Harness Render render
+#+BEGIN_EXAMPLE
+
+render
+	doRender ifFalse:[^nil].
+	ogl ifNil:[^nil].
+	ogl forcePick: (ogl forcePick or:[task forcePick]).
+	renderProcess ifNotNil:[^readyToRender signal]. "avoid recursive calls"
+	readyToRender initSignals.
+	renderProcess := self croquetFork: #renderProcess at: Processor activePriority+1. 
+	readyToRender signal.
+	readyToRender waitTimeoutMSecs: 1000. "at most one sec"
+	ogl forcePick: false.
+
+#+END_EXAMPLE
+
+
+**** Harness Render renderProcess
+#+BEGIN_EXAMPLE
+
+renderProcess
+	doRender ifFalse:[
+		readyToRender signal.
+		^renderProcess := nil.
+	].
+	[self renderWorld] ensure:[
+		readyToRender signal.
+		renderProcess := nil.
+	].
+#+END_EXAMPLE
+
+
+**** Harness Render renderSnapshot
+
+#+BEGIN_EXAMPLE
+
+renderSnapshot: snapshot
+	"Update the snapshot"
+	| delta sp pc tfm vp |
+	pc := snapshot postcard.
+	pc ifNil:[
+		sp := snapshot space.
+		sp isResolved ifFalse:[^nil]. "don't even try"
+		tfm := snapshot globalTransform.
+	] ifNotNil:[
+		vp := self findViewpointByPostcard: pc.
+		vp isResolved ifFalse:[^nil].
+		sp := (vp get: #root) ifNil:[^nil].
+		tfm := vp get: #globalMatrixOut.
+	].
+	ogl camera: TCamera new.
+	ogl camera bounds: snapshot bounds.
+	ogl camera initFrustum: ogl.
+	ogl camera localTransform: tfm.
+	sp renderView: ogl overlay: #().
+	ogl camera killFrame: true.
+	delta := bounds height - snapshot bounds height.
+	snapshot form: (ogl screenShot: (ogl camera bounds translateBy: 0 @ delta)).
+#+END_EXAMPLE
+
+**** Harness Render World
+
+#+BEGIN_EXAMPLE
+renderWorld
+	| mutexSet oldCam randomList |
+
+	avatar newPostcard  ifNil:[
+		"@@@@ FIXME: This is screwed up - we should really know which space we're in @@@@"
+		avatar currentSpace == self activeSpace
+			ifFalse:[
+				avatar addToNewSpace: self activeSpace.
+				avatar updateCamera: ogl camera.
+			].
+	] ifNotNil:[
+		avatar addToNewSpace: (avatar newPostcard resolveViewpoint:ogl).
+"@@@@ FIXME: This is screwed up, too - the following should use a proper future send not an immediate #send:. @@@@"
+		viewPortal send:[ :vp | vp postcardLink: avatar newPostcard.].
+		avatar newPostcard:nil.
+		avatar updateCamera: ogl camera.
+	"	ogl camera localTransform: avatar globalTransform."
+	].
+
+	"We use activeSpace (the instance variable) only as memory
+	 to detect space transitions. If activeSpace has changed, signal the event."
+
+	(activeSpace ~= self activeSpace) ifTrue: [
+		activeSpace := self activeSpace.
+		self signal: #activeSpaceChanged with: activeSpace.
+	].
+
+	mutexSet := TMutexSet withAll: (controllers collect:[:cc| cc mutex]).
+	mutexSet critical:[
+		readyToRender wait.
+		"Temporarily, force any attempt to creat OIDs to fail"
+		randomList := (controllers select:[:cc| cc island notNil]) 
+			collect:[:cc| cc island -> (cc island get: #randomStream)].
+		randomList do:[:a| a key send:[:x| x randomStream: nil]].
+		ogl ifNotNil:[
+			formMgr updateList: ogl.
+			avatar updateCamera: ogl camera.
+			avatar driveStep.
+			self aboutToRender.
+			ogl makeCurrent.
+			ogl glLoadIdentity.
+			event avatar: avatar replica.
+			event camera: ogl camera.
+			eventPointer resetSelected: event.
+			ogl eventPointer: eventPointer.
+			(redButtonPressed and:[task noPickWhileDown])ifTrue:[
+				eventPointer selection target ifNotNil:[
+					eventPointer selectedRayTransform: eventPointer localTransform.
+					eventPointer selection target send:[ :tgt | tgt pickSelf: ogl .].
+				].
+				ogl eventPointer: nil.
+			].
+			viewPortal send:[ :vp | vp renderView: ogl with:{systemOverlayPortal}.].
+			overlays do:[:each| each renderOverlay: ogl].
+			ogl swapBuffers.
+			"render snapshots"
+			oldCam := ogl camera.
+			snapshots do:[:snap| 
+				snap update ifTrue:[self renderSnapshot: snap]].
+			ogl camera: oldCam.
+			ogl camera initFrustum: ogl.
+		].
+		randomList do:[:a| a key send:[:x| x randomStream: a value]].
+	 ].
+	ogl eventPointer: eventPointer.
+
+
+#+END_EXAMPLE
+
+
+**** Harness Render startRender
+
+#+BEGIN_EXAMPLE
+startRender
+	"Start rendering"
+	doRender := true.
+
+#+END_EXAMPLE
+
+
+**** Harness Render stopRender
+#+BEGIN_EXAMPLE
+stopRender
+	"Stop rendering"
+	doRender := false.
+
+#+END_EXAMPLE
+
+
+** Creating New Croquet Objects
+
+Croquet is a component-based architecture that makes it extremely easy and quick for the programmer to create useful collaborative objects. 
+
+The system was designed from the ground up to make it simple to create truly shared objects of virtually any sort. 
+
+This section is used to give you an overview of the architecture of these objects, and how the programmer can build his own. 
+
+We assume a basic understanding of how to program in the Squeak environment and some familiarity with OpenGL. 
+
+Though there is some overlap between this section and the previous deconstruction section, it is worthwhile to see how we can construct new components from the ground up.
+
+*** Components
+
+We use the term "component" to describe the basic unit of composition in the Croquet 3D environment. 
+The suite of component level classes is built on top of the TObject base class, which is the fundamental collaboration object. 
+
+TObject’s functionality ensures that when you share an instance object created from a subclass of TObject with other users it maintains a consistent state between them. 
+
+The TFrame object is derived from TObject and is in turn the base class of all the 3D objects that you can see and interact with in Croquet. 
+
+The subclasses of TFrame act as frames in an OpenGL rendering hierarchy, as event handlers, and as time-based simulation objects.
+
+At a high level, a component’s functionality can be broken up into three main areas:
+
+1. Graphics - This is how components express themselves visually to the user. The graphics-rendering engine is based on OpenGL.
+2. Events - Events are how the user communicates his desires to the component. This includes mouse and keyboard input.
+3. Simulations - This are how the component expresses itself to the user over time or when stimulated by an event.
+
+** Rendering Engine
+
+The philosophy behind Croquet's rendering engine is based on allowing the programmer complete access and control of the underlying graphics library, 
+in this case OpenGL, 
+while at the same time, providing a rich framework within which to embed these extensions with a minimal level of effort. 
+
+This allows the naïve graphics programmer and 3D artist a way to easily create interesting graphic artifacts with minimal effort, 
+yet allows the expert the ability to add fundamental extensions to the system without the need to modify the underlying architecture.
+
+A rendering frame includes a transform matrix that defines the orientation and position of the object in a 3D space relative to its parent object in the hierarchy as well as the ability to render itself in that position in global space. 
+
+A rendering message is sent to the object when its position in the hierarchy is reached. 
+
+The object then calls the appropriate OpenGL library functions to render the object.
+
+
+
+** Events
+An event handler can respond to user events such as keyboard and mouse/pointer events. 
+
+Again, this interface is quite extensible by the programmer, but the default is that the TCamera carries a TPointer object (a kind of TRay) that tracks the objects that are underneath the current mouse position. 
+
+A TPointer is a 3D analog to the mouse event object. 
+
+Instead of being just a 2D position on the screen, the pointer includes vector information, 
+in this case from the camera to the selected object in both global and local (to the selected object) frame transforms.
+
+Keyboard events are also forwarded to the currently selected object when the pointer is over the geometry of the object. 
+This model allows us to embed 2D objects into a scene, where the containing 3D object simply converts the TPointer vector data back into a 2D mouse position on the surface of the 2D object.
+
+** Simulations
+
+A component can exhibit behaviors on its own. 
+
+These can be simple response behaviors based upon it receiving an event, or it can be a time-based change in the fundamental state of the object. 
+
+This last kind of change we refer to as a simulation. 
+
+There are three kinds of simulations in Croquet. 
+
+The first is a simple one that determines the state of an object at render time based only upon the current TeaTime, 
+or a difference between the current TeaTime and a set time in the past, perhaps triggered by an event.
+
+The second kind of simulation is usually used for managing more complex behaviors, 
+those that can’t easily be captured by trying to recalculate the state of the world from some time in the past. 
+
+This is done by literally having the object send a message to itself in the future.
+
+
+** Getting Started Rendering
+
+To get started in understanding the Croquet architecture, let’s just build something. 
+
+In this case, we will create a simple cube that will be floating above our little 3D world. 
+
+We are assuming that you already know how to make and edit programs in Squeak. If you don’t, we highly encourage you to spend some time getting familiar with it before you dive into this introduction.
+
+The first thing we do is define a new subclass of TFrame. Let’s call it TMyCube. 
+
+There is already a TCube defined that is a bit more efficient and flexible than the one we are about to write. 
+Feel free to check it out.
+
+We can now add a TMyCube object to the scene, even though we have not written any code. To add it to an existing space all you need is:
+
+#+BEGIN_EXAMPLE
+tframe := TMyCube new. 
+space addChild: tframe.
+
+#+END_EXAMPLE
+
+
+
+#+CAPTION: Rendering_1
+#+NAME:   fig:Rendering_1.jpg
+[[./img/Rendering_1.jpg]]
+
+
+The default rendering method of the base TFrame class simply displays the object's three axes. The code above places the object at the default 0,0,0 position inside of the space. We can easily move it by adding:
+
+#+BEGIN_EXAMPLE
+
+tframe translation: (1@2@3). 
+
+#+END_EXAMPLE
+
+
+Now let’s render one of the cube’s faces. 
+
+Once we do this, we can just replicate the code five more times to do the entire cube.
+
+The Croquet rendering engine is built on OpenGL, but in fact, all of OpenGL is always available to the programmer. 
+Croquet is a good compromise between the ease of use of a retained-mode engine and the flexibility of accessing the low-level graphics routines. 
+
+In the case of our cube, the base TFrame class takes care of all of the setup and transforms we need to deal with, while the TMyCube class takes care of how to render this particular object.
+
+This is the start of the TMyCube render method:
+
+#+BEGIN_EXAMPLE
+
+TMyCube>>render: ogl 
+| dx dy dz | 
+ 
+dx := 1.0. 
+dy := 1.0. 
+dz := 1.0. 
+
+ogl glBegin: GLQuads. 
+ogl glVertex3f: dx negated with: dy with: dz. 
+ogl glVertex3f: dx negated with: dy negated with: dz. 
+ogl glVertex3f: dx with: dy negated with: dz. 
+ogl glVertex3f: dx with: dy with: dz. 
+ogl glEnd. 
+
+#+END_EXAMPLE
+
+
+This code generates a 2x2 square one unit away from the center of where the cube will ultimately be. 
+This uses the traditional Smalltalk syntax for accessing OpenGL. 
+
+The ogl object which is passed in as the parameter to the #render: method is actually the interface to OpenGL and 
+in addition to having methods that give the programmer access to all of the OpenGL library functions, 
+it also maintains some of the global state variables used in rendering.
+
+#+CAPTION: Rendering_2
+#+NAME:   fig:Rendering_2.jpg
+[[./img/Rendering_2.jpg]]
+
+Croquet extends Squeak syntax to allow you to access OpenGL functions in their 'positional' form. E.g., we support both:
+
+#+BEGIN_EXAMPLE
+
+ogl glVertex3f: x with: y with: z. 
+#+END_EXAMPLE
+
+
+#+BEGIN_EXAMPLE
+ogl glVertex3f(x, y, z). 
+#+END_EXAMPLE
+
+This allows you to use a representation of the syntax that is nearly identical to that used in the OpenGL textbooks. We can rewrite the #render: method this way:
+
+
+#+BEGIN_EXAMPLE
+TMyCube>>render: ogl 
+
+| dx dy dz |
+
+dx := 1.0. 
+dy := 1.0. 
+dz := 1.0. 
+ogl glBegin( GLQuads ). 
+ogl glVertex3f( dx negated, dy, dz ). 
+ogl glVertex3f( dx negated, dy negated, dz ). 
+ogl glVertex3f( dx, dy negated, dz ). 
+ogl glVertex3f( dx, dy, dz ). 
+ogl glEnd. 
+
+#+END_EXAMPLE
+
+And of course to do all six faces we can just replicate this code with its various permutations:
+
+#+BEGIN_EXAMPLE
+
+
+TMyCube>>render: ogl  
+| dx dy dz | 
+ 
+dx := 1.0. 
+dy := 1.0. 
+dz := 1.0. 
+ogl glBegin( GLQuads). 
+ogl glVertex3f( dx negated, dy, dz). 
+ogl glVertex3f( dx negated, dy negated, dz). 
+ogl glVertex3f( dx, dy negated, dz). 
+ogl glVertex3f( dx, dy, dz). 
+ 
+ogl glVertex3f( dx, dy, dz negated). 
+ogl glVertex3f( dx, dy negated, dz negated). 
+ogl glVertex3f( dx negated, dy negated, dz negated). 
+ogl glVertex3f( dx negated, dy, dz negated). 
+ 
+ogl glVertex3f( dx, dy, dz ). 
+ogl glVertex3f( dx, dy negated, dz). 
+ogl glVertex3f( dx, dy negated, dz negated). 
+ogl glVertex3f( dx, dy, dz negated). 
+ 
+ogl glVertex3f( dx negated, dy, dz negated). 
+ogl glVertex3f( dx negated, dy negated, dz negated). 
+ogl glVertex3f( dx negated, dy negated, dz). 
+ogl glVertex3f( dx negated, dy, dz). 
+ 
+ogl glVertex3f( dx, dy, dz). 
+ogl glVertex3f( dx, dy, dz negated). 
+ogl glVertex3f( dx negated, dy, dz negated).
+ogl glVertex3f( dx negated, dy, dz). 
+ 
+ogl glVertex3f( dx negated, dy negated, dz negated). 
+ogl glVertex3f( dx, dy negated, dz negated). 
+ogl glVertex3f( dx, dy negated, dz). 
+ogl glVertex3f( dx negated, dy negated, dz).  
+ 
+ogl glEnd. 
+#+END_EXAMPLE
+
+
+Of course, there are far more concise ways to write this code. Below, we see the result of rendering this object. Since we have not specified any normals for the surfaces, there is no directional light component.
+
+
+#+CAPTION: Rendering_3
+#+NAME:   fig:Rendering_3.jpg
+[[./img/Rendering_3.jpg]]
+
+We can modify the code to add the normal like so:
+
+#+BEGIN_EXAMPLE
+TMyCube>>render: ogl  
+| dx dy dz | 
+ 
+dx := 1.0. 
+dy := 1.0. 
+dz := 1.0. 
+ogl glBegin( GLQuads ). 
+ogl glNormal3f( 0.0, 0.0, 1.0).
+ogl glVertex3f( dx negated, dy, dz ). 
+ogl glVertex3f( dx negated, dy negated, dz ). 
+ogl glVertex3f( dx, dy negated, dz ). 
+ogl glVertex3f( dx, dy, dz ). 
+.... 
+ogl glEnd. 
+
+
+#+END_EXAMPLE
+
+
+#+CAPTION: Rendering_4
+#+NAME:   fig:Rendering_4.jpg
+[[./img/Rendering_4.jpg]]
+
+
+This would look even nicer if we added a texture to the cube. 
+This requires a bit more setup, as we have to load the texture, and we certainly don’t want to do this every time we render the image. 
+So let's add an instance variable to the object called “txtr” and load a bitmap file into it.
+
+#+BEGIN_EXAMPLE
+
+TFrame subclass: #TMyCube 
+instanceVariableNames: 'txtr ' 
+classVariableNames:  
+poolDictionaries:  
+category: 'Croquet-Practice 
+
+#+END_EXAMPLE
+
+
+The initialize method for our TMyCube class is:
+
+
+#+BEGIN_EXAMPLE
+TMyCube>>initialize 
+super initialize. 
+ 
+txtr := TTexture new initializeWithFileName: 'rchecker.bmp' 
+       mipmap: true 
+       shrinkFit: false.  
+
+#+END_EXAMPLE
+
+Now we also have to update the render method to include both the texture as part of the rendering process, 
+but determine how it will be stretched across the cube. 
+
+The new render method becomes:
+
+
+#+BEGIN_EXAMPLE
+TMyCube>>render: ogl 
+
+| dx dy dz | 
+ 
+dx := 1.0. 
+dy := 1.0. 
+dz := 1.0. 
+
+txtr ifNotNil:[txtr enable: ogl]. 
+ogl glBegin( GLQuads ). 
+ogl glNormal3f( 0.0, 0.0, 1.0). 
+ogl glTexCoord2f(0.0, 0.0). "1" 
+ogl glVertex3f( dx negated, dy, dz ). 
+ogl glTexCoord2f( 0.0, 1.0). "2" 
+ogl glVertex3f( dx negated, dy negated, dz ). 
+ogl glTexCoord2f( 1.0, 1.0). "3" 
+ogl glVertex3f( dx, dy negated, dz ). 
+ogl glTexCoord2f(1.0, 0.0). "4" 
+ogl glVertex3f( dx, dy, dz ). 
+... .. 
+ogl glEnd. 
+txtr ifNotNil:[txtr disable: ogl.]. 
+
+#+END_EXAMPLE
+
+
+And yields the following cube:
+
+#+CAPTION: Rendering_5
+#+NAME:   fig:Rendering_5.jpg
+[[./img/Rendering_5.jpg]]
+
+
+
+
+
+
+
+** Getting Started Events
+The next thing we will do is to enable the cube to respond to a user event. 
+This requires a bit more work, because we have to give the system some hints as to where the cube is when the user picks it with his pointer. 
+Thus, the first thing we need to do is add a simple bounding sphere to TMyCube.
+
+This sphere is used for a number of things. 
+
+First, it helps the renderer determine if the object is visible or not. 
+
+If we don’t provide a bound sphere, the renderer has to assume the object may be visible and go through all the work of trying to render it, even if it is somewhere behind the camera. 
+
+By placing the object inside of a sphere that is a very rough approximation of the original object, we know that if no part of the sphere is visible, then there is no way for the object to be.
+
+Second, the sphere is a first approximation test to determine if the pointer, or any other ray, might intersect with the enclosed object. 
+
+Again, if the ray does not intersect with the sphere, there is no way that it can intersect with the object enclosed inside. 
+
+Since our cube is a constant size, we can initialize a new boundSphere instance variable at start up.
+
+
+#+BEGIN_EXAMPLE
+
+TFrame subclass: #TMyCube 
+instanceVariableNames: 'txtr boundSphere' 
+classVariableNames:  
+poolDictionaries:  
+category: 'Croquet-Practice 
+
+#+END_EXAMPLE
+
+We now initialize the object this way:
+
+#+BEGIN_EXAMPLE
+
+TMyCube>>initialize
+super initialize. 
+ 
+txtr := TTexture new initializeWithFileName: 'rchecker.bmp' 
+		mipmap: true 
+		shrinkFit: false.  
+
+boundSphere := TBoundSphere localPosition: (0@0@0) 
+				radius: (3 sqrt). 
+boundSphere frame: self. 
+
+#+END_EXAMPLE
+
+We add a reference to the current object to the boundSphere, which allows us to just add the boundSphere itself to the tests of visibility or intersection. 
+
+If these are positive results, the object can be easily accessed from the boundSphere for further tests.
+
+We need to add a method that allows external access to the boundSphere as well:
+
+#+BEGIN_EXAMPLE
+
+TMyCube>>boundSphere 
+^ boundSphere. 
+
+
+#+END_EXAMPLE
+
+The next thing TMyCube must be able to do is determine if the pointer is intersecting with the cube. 
+
+Keyboard and mouse events are usually vectored to the object that the pointer is over, so we need to know when this happens. 
+
+The #pick: method is used by the object to determine if the ray is intersecting with it. 
+
+The #pick: method is not called unless the boundSphere test returns a positive result, so we can actually forgo more precise calculations of intersection and just have #pick: always return true.
+
+
+#+BEGIN_EXAMPLE
+
+TMyCube>>pick: aTRay 
+^ true. 
+
+#+END_EXAMPLE
+
+
+The downside of this is that we will get some false positives, because we are now actually picking the sphere that surrounds the cube, and not the cube itself. 
+
+More complex and precise picking models are available for study in the Croquet source code. See the 'picking' method category of TRay.
+
+Let's have the cube move when we click on it with the pointer. 
+
+To do this, we first need to let the system know that we are particularly interested in pointer events, and then we need to write a #pointerDown: method. 
+
+The #eventMask: message is used to let the system know that this object cares about the user clicking the pointer on the object.
+
+#+BEGIN_EXAMPLE
+
+TMyCube>>eventMask 
+^ EventPointerDown.
+
+#+END_EXAMPLE
+
+Let’s have the #pointerDown: move the cube up a bit every time we click on it.
+
+
+#+BEGIN_EXAMPLE
+
+TMyCube>>pointerDown: aCroquetEvent 
+self translation: (self translation + (0@0.1@0)).
+
+#+END_EXAMPLE
+
+
+
+
+** Getting Started Simulations
+
+Finally, we get to the point where our cube will start doing something more interesting than just sitting there, waiting for us to do something. 
+
+We will now have it perform some tricks for us. 
+
+The simplest simulation we can perform is to base the state of the object on the current island time. 
+
+Let's add another instance variable called ‘move’. 
+
+We will initialize with the Boolean value of “false”.
+
+
+#+BEGIN_EXAMPLE
+
+TFrame subclass: #TMyCube 
+instanceVariableNames: 'txtr boundSphere move' 
+classVariableNames:  
+poolDictionaries:  
+category: 'Croquet-Practice 
+
+TMyCube>>initialize
+super initialize. 
+
+txtr := TTexture new initializeWithFileName: 'rchecker.bmp' 
+mipmap: true 
+shrinkFit: false.  
+
+boundSphere := TBoundSphere localPosition: (0@0@0) 
+radius: (3 sqrt). 
+boundSphere frame: self. 
+
+move := false.
+
+#+END_EXAMPLE
+
+Next, let’s modify the #pointerDown: method to flip the state of move.
+
+#+BEGIN_EXAMPLE
+
+
+TMyCube>>pointerDown: pointer 
+move := move not. 
+self update.
+
+#+END_EXAMPLE
+
+
+Finally, let’s add an update method that moves the cube around in a complex circle based upon the island time.
+
+#+BEGIN_EXAMPLE
+
+TMyCube>>update 
+| t delta | 
+move ifFalse: [^self].
+t := self island time. 
+delta := 3 * (t sin @ t cos @ (t sin * t cos)).
+self translation: delta. 
+(self future: 50) update.
+
+
+#+END_EXAMPLE
+
+This is clearly a simple kind of simulation, where the only information required to determine the render state is the current time. 
+
+More complex simulations are often based upon previously calculated states and would require significant overhead to recreate this information on every update. 
+
+We can store previous state in the object, and rely on the repeated #future: messages to keep us from falling too far behind.
+
+
+
+** Connecting
+
+To join a Croquet session (Island) a participant determines ""somehow" the ip/port pair for the router managing the session (island).
+
+It then authenticates itself (login), request messages (join), replicated state(sync) and is ready to go.
+
+
+LAN and WAN differ ONLY by the way in which the discovery of ip/port pair are handled.
+
+In the LAN case, each participant aggressively broadcasts the sessions (islands) it hosts so that "neighbours" can pick those up.
+
+(this is sub-optimal as we've found ourselves in testing so we'll probably change that slightly.)
+
+In the WAN case, currently no discovery happens.
+
+This means that a participant either needs to have a priori knowledge about the ip/port pair of the router or this information must be communicated out-of-band.
+(again, this is suboptimal and we will add additional discovery services in the future).
+
+How to do it:
+
+*** Router Setup
+
+	There are various ways of setting up a router, but they typically look somewhat along the lines shown below.
+	First, we create a dispatcher (so we can maintain multiple routers) and then we add the routers for the sessions we'd like to host, e.g.:
+
+#+BEGIN_EXAMPLE
+
+
+ "Create the dispatcher"
+
+  dispatcher := TExampleDispatcher new.
+  dispatcher listenOn: 4321. "fixed port"
+  dispatcher autoCreate: false.
+
+  "Create a router"
+  router := TSimpleRouter new.
+  router addUserName: 'guest' password: 'guest'.
+  dispatcher addRouter: router id: sessionID.
+
+  "... create more routers here ..."
+
+#+END_EXAMPLE
+
+*** Participant Setup
+
+	The participant setup follows the general rules except that we provide the participant with all the information it needs initially. The following is the complete script to create a WAN participant which:
+
+a) determines all necessary information,
+
+b) connects to a remote (WAN) router
+
+c) determines whether the session is already active
+
+c1) if so, joins it,
+
+c2) if not creates it
+
+d) sets up the initial viewpoint for rendering
+
+
+
+#+BEGIN_EXAMPLE
+
+ "-------------------- (step a) -----------------------"
+
+ "Figure out user name and password for authentication"
+ user := 'guest'.
+ pass := 'guest'.
+
+ "Figure out address, port, session ID"
+ address := NetNameResolver addressForName: 'localhost'.
+ port := 4321.
+ id := TObjectID readHexFrom: 'ee3320a5924eaf79b1336d2151b80717'.
+
+ "Create the participant"
+ participant := CroquetParticipant new.
+ participant setup.
+ harness := participant harness.
+#+END_EXAMPLE
+
+
+#+BEGIN_EXAMPLE
+ "Create the controller, connect"
+ controller := TSimpleController new.
+ controller connectTo: address port: port sessionID: id.
+
+ "Login, join, sync"
+ p := controller login: user password: pass. "login
+ p wait. "until logged in"
+ p := controller join.    "receive messages"
+ p wait. "until joined"
+ p := controller sync. "request replicated state"
+ p wait.    "until sync-ed"
+
+#+END_EXAMPLE
+
+#+BEGIN_EXAMPLE
+ p result ifNil:[
+   "If sync failed, create a new island and make me a server"
+   island := controller newIsland.
+   island future id: id name: 'Test'.
+   sync := island future new: SimpleWorld.
+ ] ifNotNil:[
+   "Install sync data and retrieve installed island"
+   controller install: p result.
+   island := controller island.
+ ].
+ controller beServer.  "act as server"
+ controller heartbeat: 20. "set heartbeat rate"
+ harness addController: controller.
+
+
+#+END_EXAMPLE
+
+#+BEGIN_EXAMPLE
+
+ "-------------------- (step d) -----------------------"
+ 
+  "Determine the viewpoint for rendering"
+  entry := controller island future at: #masterSpace.
+  pc := entry future postcard.
+  pc whenResolved:[
+    harness addIsland: island postcard: pc value.
+    sync := harness  viewPortal future postcardLink: pc value.
+    sync whenResolved:[
+        harness startRender.
+        participant openInWorld.
+    ]. "ready to render"
+  ].
+
+#+END_EXAMPLE
+
+To connect to multiple islands, we simply repeat steps b) and c) as necessary (assuming the connection data is the same). 
+
+We do not need to repeat step d) since we only need to describe some initial viewpoint (portals etc. will be resolved dynamically).
+
+** Signals
+
+Islands are intentionally closed systems. 
+
+In order to ensure safe and useful replication between replicated Islands, there must be a guarantee that there are no changes that can occur to one that won’t occur to another. 
+
+Further, since Islands are intended to be replicated, references to external objects make no sense because these objects are not necessarily replicated.
+
+Sometimes, however, it is necessary to know that some action or event has occurred inside of an Island without the Island explicitly calling an external method. 
+
+The way to do this is the Island is able to signal an event, and the external object is able to specify that it has an interest in that event.
+
+Notifications about events occurring in the replicated Island can be obtained using the following expression:
+
+
+#+BEGIN_EXAMPLE
+
+anObject runScript: #message when:{aSender. #event}.
+
+#+END_EXAMPLE
+
+
+It is important to note that using events is the "only"" "official" way by which an outside observer can get information from a replicated island.
+
+There are some other ways (#send: and #get:) but they should be considered debugging aids at best, evil hacks at worst.
+
+To signal the event from inside of the Island we would use either:
+
+#+BEGIN_EXAMPLE
+
+aSender signal: #event.
+aSender signal: #event with: arg1.
+aSender signal: #event with: arg1 with: arg2.
+
+#+END_EXAMPLE
+etc.
+
+Note that contrary to other event frameworks, in Croquet the signaler of an event has no idea whatsoever about whether anyone has responded to, or is even interested in, receiving the event.
+
+That's a requirement to ensure that we don't get Heisenbugs, e.g., bugs that are triggered by varying behavior depending on whether the event is being observed or not.
+
+Those two methods together give us the infrastructure we need to allow an external object to respond to a change of state of an internal object.
+
+This is particularly useful for having external objects track the locations of internal objects
+, or monitoring the internal state as it changes to update other displays.
+
+An excellent example of this is the peer-to-peer chat room system is described in another section.
+
+
+** Island
+
+#+BEGIN_EXAMPLE
+
+The basic unit of replication and collaboration in Croquet is called an Island.
+
+A Croquet Island is first a secure container of arbitrary objects and access to the contents of an Island is governed by strict rules that ensure proper bottlenecking.
+
+Internally, objects see no difference between the rights they have in accessing other objects than in any other traditional system - except for a significant restriction that explicit infinite loops are simply not allowed.
+
+This is replaced instead by a mechanism we refer to as “temporal tail recursion” (discussed later).
+
+A single Island is actually made up of a collection of containers all in identical states on different machines connected by a network.
+
+One of these containers on a particular machine could be thought of as a replica or projection of the Island - albeit a complete projection.
+
+Croquet guarantees that the evolution of the state of a particular Island replica is identical to any other replica of the same Island.
+
+This is the basis of the Croquet collaboration architecture.
+
+Readers should take note that the term “Island” is used in several ways in this document.
+
+As just described, an Island consists of the set of all of its replicas.
+
+For clarity, we may refer to a copy as an “Island replica” (or simply “replica”), while the whole set is called the “Island”.
+
+Furthermore, Island is a Squeak class that implements the base “Island” model; a replica is an instance of the Island class.
+#+END_EXAMPLE
+ 
+
+** Island Replica
+#+BEGIN_EXAMPLE
+
+An instance of an Island class
+
+#+END_EXAMPLE
+   
+
+** IslandArgumentCopier
+
+#+BEGIN_EXAMPLE
+
+IslandArgumentCopier is responsible for converting arguments passed between islands. The following 'styles' of argument passing are currently supported:
+
+#passByProxy: 
+	Will pass a (far) proxy to the object (default).
+
+#passByCopy: 
+	Will pass a copy of the object.
+
+#passByClone: 
+	An optimized version of passByCopy: for objects which do not reference themselves.
+
+#passByIdentity:
+	Will pass the object directly. Note that passByIdentity: objects have various restrictions on what they are allowed to do and what not most of which are currently not enforced since we're still in an experimental stadium. Use with extreme caution.
+#+END_EXAMPLE
+   
+
+** CroquetEvent
+
+#+BEGIN_EXAMPLE
+The CroquetEvent includes a complete description of a user event including which mouse and keyboard buttons have been selected, a complete description of the 3D target objects inside of the selection, and the avatarID. It is the object passed to the Croquet objects to act upon when an event occurs.
+
+The shiftPressed instance variable is there because the mouse scrollwheel does not return the correct value of the shift key. This requires a fix of the VM at some later date.
+
+DAS
+
+#+END_EXAMPLE
+
+** ProcessScheduler
+#+BEGIN_EXAMPLE
+My single instance, named Processor, coordinates the use of the physical processor by all Processes requiring service.
+
+#+END_EXAMPLE
+   
+
+** TAvatarCarry
+
+#+BEGIN_EXAMPLE
+This class simply turns off the transparency flag for the object that the avatar is carrying.
+
+#+END_EXAMPLE
+   
+** TAvatarReplica
+
+#+BEGIN_EXAMPLE
+
+See comment for TAvatarUser.
+#+END_EXAMPLE
+   
+** TAvatarUser
+
+#+BEGIN_EXAMPLE
+
+TAvatarUser
+
+I am the user side of the TUser/TAvatar pair.
+I handle all of the direct control messages generated by the user and interpret them and forward them to the actual TAvatar.
+I also check for portal collisions so that I can manage the TAvatar transition from space to space.
+Finally, I manage how the camera is positioned relative to the TAvatar.
+
+
+#+END_EXAMPLE
+
+** TBroadcasterStandalone
+
+#+BEGIN_EXAMPLE
+
+Broadcaster based on WebSockets
+#+END_EXAMPLE
+        
+** TCamera
+#+BEGIN_EXAMPLE
+The TCamera is used to generate an image of the scene from a particular location in a TSpace. It does the majority of setting up OpenGL to render. 
+
+The z value of the camera matrix actually points away from the direction of view. This seems to be a standard approach for OpenGL. 
+
+instance variables:
+
+bounds
+bounds is the area that is rendered into. You can set this (#bounds:) to have an explicit hard value. This is a 2D bounds.
+
+viewAngle
+This is the view angle of the camera measured top to bottom. The default is 45 degrees, which means that the angle of the top and bottom edges of the rendered image are 45 degrees apart.
+
+ zNear, zFar
+The near and far clipping planes in the graphics engine. 
+
+zScreen
+This is the z distance from the camera that the virtual screen would be. That is, when you have an x,y location on the real screen, you can add the zScreen value (x,y,zScreen) and normalize which gives you an accurate pointing vector in 3D space.
+
+length (deprecated)
+Computed by initClipPlanes and used to render the test camera.
+
+clipPlanes, clipPlanesTransform
+clipPlanes are the four frustum clip planes defined in the cameras local orientation.
+clipPlanesTransform are the four clipPlanes in the cameras global orientation frame. This is what is used to determine if objects are visible inside of the view frustum.
+
+viewClip (deprecated)
+This is used to test the visibility culling of the camera. It makes the clipping planes visible. This is obsolete, but it may be useful again if we ever start playing with the object clipping code again. 
+
+portalClip
+This is an additional clip plane defined by a portal. Objects on the near side of the portal need to be clipped away as well. This is a 4x4 transform.
+
+portalPlane
+This is a 3D vector calculated from the portalClip.
+
+inPortal
+A flag indicating whether we are rendering a portals contents from this camera or not. This is used to supress certain tests (such as finding floors), and to determine that the avatar should or should not be rendered.
+
+currentSpace
+The space we are currently inside of and rendering from. 
+
+texture (deprecated)
+Simply a texture that gets added to the default rendered camera. Not used anymore unless you really need to see the default camera. 
+
+killFrame
+A flag to indicate that the current rendered image is junk and should not be rendered. This suppresses a swapBuffers call.
+
+cornerVector
+This is a normalized vector pointing to the top right corner of the screen in 3-space. That is, width/2,height/2,zScreen. The cornerVector value is used as an easy way to find a corner of the screen in 3-space. It is computed from the bounds width, height, and zScreen values as follows:
+	cornerVector := ((bounds width/2.0)@(bounds height/2.0)@(zScreen negated)) normalized.
+
+DAS
+
+
+#+END_EXAMPLE
+
+** TContact
+
+#+BEGIN_EXAMPLE
+
+The contact for a Croquet island.
+
+#+END_EXAMPLE
+   
+** TContactPoint
+
+#+BEGIN_EXAMPLE
+I am a trivial little contact point for Croquet. I broadcast a single port that another Croquet system can use to connect itself to. I am NOT an industrial strength rendevouz server.
+
+#+END_EXAMPLE
+   
+** TContactPointWS
+#+BEGIN_EXAMPLE
+I am a trivial little contact point for Croquet. I broadcast a single port that another Croquet system can use to connect itself to. I am NOT an industrial strength rendevouz server.
+
+Based on WebSockets
+
+#+END_EXAMPLE
+
+** TEmbeddedApp
+
+#+BEGIN_EXAMPLE
+
+(c) 2006 Qwaq Inc. TEmbeddedApp acts as a target for embedding any kind of "external" applications in Croquet. It communicates the events to the embedded app and displays the output of the app. Depending on whether the app supports its own synchronization protocol, the resulting display may be synchronized or not. Some apps do some will not. If they don't (like TSimpleSlideShow) it is a good idea to disallow other users to communicate with the app, e.g., filter the events such that only the local user can interact with the app. 
+
+Embedded apps can utilize Croquet messaging in a limited form. Since they have a reference to the (replicated) app, sending (replicated) future messages to that app can be used to communicate between the individual instances. Notably, the app can #signal: events that other replicas can listen and respond to (either via other #signals: or via out-of-bounds messages). See TSlideShowApp for an example of how to synchronize the previously unsynchronized simple slide show.
+
+Usage: To create an embedded app you typically provide the name, the extent, and the (app specific) initialization data. Some apps do not require initialization data (THelloWorldApp) some do (TSlideShowApp). When you have created the app you can use it (for example) as the content pane for a window:
+
+	app := TEmbeddedApp name: #TSlideShowApp extent: 400@300 data: 'Content/Textures'.
+	win := TWindow new.
+	win contents: app.
+	space addChild: win.
+
+Instance variables:
+	appName	<Symbol>	The name under which this app is registered.
+	appData		<Object>		Custom data associated with the app.
+	appID 		<TObjectID>	The unique ID for identifying this instance of the app.
+	appExtent 	<Point>		The (virtual) extent used for mapping input.
+
+	onscreenRate 	<Integer>	The update rate when the app is visible (being rendered)
+	offscreenRate	<Integer>	The update rate when the app is invisible (not being rendered)
+	stepRate		<Integer>	Current update rate of the app (internal use only)
+
+#+END_EXAMPLE
+
+** TExampleController
+
+#+BEGIN_EXAMPLE
+
+(c) 2006 Qwaq Inc. An example controller using no authorization whatsoever. Login name and password are both ignored.
+#+END_EXAMPLE
+   
+** TExampleDispatcher
+#+BEGIN_EXAMPLE
+
+(c) 2006 Qwaq Inc. An example connection dispatcher. Uses a set of existing routers or creates new example routers.
+
+Instance variables:
+	routers		<Dictionary>		Maps session IDs to routers.
+	autoCreate	<Boolean>		If true, create new routers on demand.
+	defaultRouterClass	<Behavior>	The default router class to use.
+
+#+END_EXAMPLE
+   
+
+** TExampleRouter
+#+BEGIN_EXAMPLE
+
+(c) 2006 Qwaq Inc. An example router doing no authentication whatsoever and providing everyone with full access. Nice for testing but not much else.
+#+END_EXAMPLE
+   
+
+** TFileCacheManager
+#+BEGIN_EXAMPLE
+A simple cache manager looking in a particular directory for some cached resource.
+
+Instance variables:
+	mutex	<TMutex>	Mutex for concurrent access.
+	location	<String>		Relative uri (using forward slashes) for the cache location.
+
+#+END_EXAMPLE
+   
+** TForm
+** TFormManager
+#+BEGIN_EXAMPLE
+
+The TFormManager is created in the CroquetHarness, but is also used by the OpenGL object. The reason for this is the harness is used to create Islands and their contents, and OpenGL is used to render the contents, hence the TForm objects used to generate textures must be accessible from both.
+
+TFormManager does a number of things:
+
+- When rendering, it will look up the real TForm in the textureDictionary when provided with a TForm thumbnail.
+- If a TForm is requested that is not in the textureDictionary, TFormManager will attempt to load a new copy in the following order:
+	> Check the cache directory for a local copy with the name to the sha
+	> Check the URL provided as part of the thumbnail object
+	> Request a copy of the texture from the originator of the island.
+
+- When it loads a new TForm it does the following:
+	> Computes an SHA hash from the file
+	> Generates a new TForm object that is placed into a Dictionary that is accessed by OpenGL
+	> Loads a bitmap file into a Form that is part of a TForm
+	> Generates a TForm thumb object and places the SHA hash into it. This is what is actually returned from the constructor.
+	> Saves a copy of the file into the local cache with the name <sha hash value>
+	> Saves a copy of the file into the remote super cache with the same name.
+
+#+END_EXAMPLE
+
+
+** TFutureMaker
+#+BEGIN_EXAMPLE
+I transform messages into future messages.
+
+#+END_EXAMPLE
+   
+** TIslandController
+
+#+BEGIN_EXAMPLE
+I control an island's execution.
+
+Instance variables:
+	status			<Symbol>			A symbol indicating the status of the controller:
+		#closed			- Unconnected
+		#connecting		- Trying to connect to a router
+		#authenticating	- Authenticating a user
+		#ready				- Connected and ready to use.
+		#invalid			- Something went really, really wrong.
+	log				<Stream>			A log stream for debug messages.
+	island			<TIsland>			The island I am responsible for.
+	eventQueue	<SharedQueue of MessageSend>	The shared queue holding the messages for
+															the event loop.
+	eventLoop		<Process>		The process handling messages in the queue.
+	networkQueue	<SharedQueue of TMessageData>	The queue of messages to send into the island
+	facets			<Dictionary>		A dictionary storing two kinds of data on facets, depending on key:
+		<TObjectID -> MessageSend>	Maps a facet ID to a message and reciever to invoke
+		<Symbol -> TObjectID>			Maps a convenient name to a facet ID (not necessarily
+											one I understand)
+	mutex			<TMutex>			The mutex used to gain exclusive access to an island.
+	senderID		<TObjectID>		This controller's sender ID.
+
+#+END_EXAMPLE
+   
+** TIslandCopier
+
+I am a facade for copying operations
+
+** TIslandCopyData
+Represents a blueprint version of data for efficient storage and reconstruction.
+
+** TIslandCopyExporter
+The exporter is responsible for create a binary blueprint of the object to copy.
+** TIslandCopyImporter
+The importer is responsible for restoring a binary blueprint created by an exporter.
+** TLocalController
+#+BEGIN_EXAMPLE
+An entirely non-replicated, loop-back kind of controller, requiring no network connectivity.
+
+#+END_EXAMPLE
+** TMessageMaker
+#+BEGIN_EXAMPLE
+I convert messages into future messages.
+
+#+END_EXAMPLE
+   
+** TMessageRouter
+#+BEGIN_EXAMPLE
+I route incoming messages from croquet clients.
+
+Instance variables:
+	logStream		<Stream>						My log stream
+	clients			<Array of TMessageClient>	My Croquet clients that I handle
+	eventQueue	<SharedQueue>				The event queue for handling messages
+	eventLoop		<Process>					The process executing the event queue
+	facets			<Dictionary>					The facets defined for the router
+	lastTick		<Integer>						The millisecond clock value for the last message sent
+	timeStamp		<Float>						The current time stamp for the island
+	autoStop		<Boolean>					If true, close the router when the last client goes away
+	upstream		<TRemoteController>		The backend to the proxy I am the frontend for, or nil if I'm a root router
+
+
+#+END_EXAMPLE
+   
+** TMutex
+#+BEGIN_EXAMPLE
+A Mutex is a light-weight MUTual EXclusion object being used when two or more processes need to access a shared resource concurrently. A Mutex grants ownership to a single process and will suspend any other process trying to aquire the mutex while in use. Waiting processes are granted access to the mutex in the order the access was requested.
+
+A single process can acquire a mutex multiple times, unlike a Semaphore. This returns hello:
+|m| m := TMutex new. m critical: [m critical: ['hello']]
+
+but this just deadlocks:
+|m| m := Semaphore forMutualExclusion. m critical: [m critical: ['hello']]
+
+Instance variables:
+	semaphore	<Semaphore>		The (primitive) semaphore used for synchronization.
+	owner		<Process>		The process owning the mutex.
+
+#+END_EXAMPLE
+
+** TMutexSet
+
+#+BEGIN_EXAMPLE
+A TMutexSet aquires all of the mutexes inside it.
+
+#+END_EXAMPLE
+   
+** TObjectID
+
+#+BEGIN_EXAMPLE
+
+I represent 128 bit object IDs.
+
+#+END_EXAMPLE
+   
+#+BEGIN_EXAMPLE
+for: anObject
+
+	"Generate a TObjectID.  
+	The result depends only on the active Island's random stream.
+	If logging is enabled, anObject will be logged with the new ID.
+	The argument anObject plays no role other than being logged."
+
+	| result |
+	true ifTrue: [
+		^ self new: 16. 	"fast path - no logging"
+	].
+
+	result := self new:16.
+
+	"If the fast path is disabled, the following code prints
+	 a transcript of every Croquet TObjectID as it is generated.
+	 Slow, but helpful for pinpointing problems with replication divergence.
+	 We transcript only the ID's claimed in Croquet islands...
+	 to cut noise from the controller/router messaging system."
+
+	(Processor activeIsland isKindOf: TIsland) ifTrue: [
+		Transcript cr; 
+			show: result asString, ' for ', anObject, ' in ', (Processor activeIsland name).
+	].
+	^result
+
+
+#+END_EXAMPLE
+
+** TPointer
+#+BEGIN_EXAMPLE
+
+TPointer is simply a TRay where the  instance methods are redefined to convert to TFarRefs or TObjectIDs. It is used as the main user pointer when selecting an object in a scene. TPointer is not intended to be a part of an Island.
+
+
+#+END_EXAMPLE
+   
+** TPortal
+#+BEGIN_EXAMPLE
+TPortal is used to connect and see between TSpace objects. A TPortal has a link to another TPortal which in turn is embedded in another space. If the TPortal is linked back to itself, which is the default, it is treated as a mirror.
+
+toPortal (deprecated - replaced with viewPoint).
+viewPoint - the viewPoint frame or portal that this portal is connected to. This can actually be any kind of TFrame, or it could even be a TSnapShot. The default viewPoint is self which is a mirror.
+outVector - normal vector for TPortal
+lastCameraPosition - last camera position used by testEnter:. If we are in front of the portal, and then behind it, we enter the portal.
+blocked - boolean determines if use can enter the portal
+locator - address to load contents of portal from
+cameraDistance - used to sort the portals back to front.
+camera - every portal has its own camera when rendering through. 
+overlaySpace - this is a TSpace with a few subtle differences. 
+viewPoint - use this when the frame you want to link to is in the same Island.
+DAS
+
+#+END_EXAMPLE
+   
+
+** TPostcard
+
+#+BEGIN_EXAMPLE
+TPostCard is used to find a Croquet router. The method it uses is:
+
+Looks up the routerAddress.
+If this is a valid address, it will initiate a connection.
+If it is nil, it will look for the router matching the routerName/routerID on the LAN.
+
+Once the router has been discovered, the Island is synced.
+
+These instance variables MUST be left as references.
+Every element in them must exist inside of an Island that may be replicated.
+There can be no controllers or FarRefs placed into this object.
+The standin must be constructed by the containing Island.
+
+routerAddress
+routerID - the routerID is a unique ID associated with a single Island with which it should share the same ID and name.
+routerName - the routerName is a user created name that can describe the Island/Router group and help the user find the router again.
+viewpointName - the name of an entry point into the island. This will typically be a TFrame of some sort.
+viewpointIndex - this is a name constructed of (routerID,viewpointName) and is used to index into a dictionary of viewpoints when rendering. It is a unique name that can be replicated.
+standin
+
+#+END_EXAMPLE
+   
+   
+#+BEGIN_EXAMPLE
+
+dropForm: aForm
+	"Drop aForm in front of the camera"
+	| space island txtr tform aPosition size mat wnd |
+	size := aForm extent * 0.01.
+	"Grab both space and island"
+	space := self activeSpace.
+	island := self activeIsland.
+	tform := island future new: TForm.
+	tform future initialize: nil form: aForm mipmap: true shrinkFit: true extension: nil.
+	txtr := island future new: TTexture.
+	txtr future initializeWithTForm: tform.
+	txtr future aspect: size y / size x asFloat. 
+	txtr future extent: size.
+
+	mat := island future new: TMaterial.
+	mat future ambientColor: #(1 1 1 0.99) asFloatArray.
+	mat future diffuseColor: #(1 1 1 0.99) asFloatArray.
+	mat future emissiveColor: #(1 1 1 0.99) asFloatArray.
+
+	txtr future material: mat.
+
+	aPosition := avatar translation - (avatar lookAt * 10).
+	wnd := self makeWindow.
+	wnd future contents: txtr.
+	wnd future translation: aPosition.
+	wnd future rotationAroundY: avatar yaw.
+	space future addChild: wnd.
+
+#+END_EXAMPLE
+
+
+
+** TPromise
+
+#+BEGIN_EXAMPLE
+I represent a promise being used when a client needs the result of a future message. In that situation the client can use the promise to execute code when the message is actually executed.
+Note that this implementation assumes one consumer of the promise.  If you wait twice on the promise one of the consumers will wait forever. Similarly for whenComplete: - i you try to add 2 when complete blocks, only the last one added will work.
+
+Instance variables:
+	myIsland	<>	
+	myName	<>
+	myScripts	<Array>		Cached script registry for delayed execution
+	resolved	<Boolean>	True if the message has been resolved.
+	broken		<Boolean>	True if the message has been broken.
+	result		<Object>		The result of the promise (often a FarRef), or the exception, if broken
+	resolver	<Block>		The code to be executed when the promise completes.
+	resolvers	<Array of Block>		The code to be executed when the promise completes.
+	handlers	<Array of Block>		The code to be executed when the promise completes.
+
+Example:
+	island := TIsland new.					"creates a new island"
+	promise := island future new: Point.		"creates a promise representing the #new: message"
+	promise whenComplete:[:result|			"code being executed when promise completed"
+		result future x: 1.
+		result future y: 2.
+	].
+
+
+
+#+END_EXAMPLE
+   
+
+** TRay
+#+BEGIN_EXAMPLE
+
+TRay specifies a position and orientation, usually inherited from it's parent TFrame.
+Though you can modify this. It is used to determine the closest object in a particular direction and the distance to that object. 
+
+This is a factored TPointer change set.
+The new TRay class is concerned only with picking an object, while the new TPointer class is a subclass of TRay, but includes the events model.
+
+This means that the TCamera uses a TRay for the downPointer, and it also makes it easier to use a TRay for arbitrary objects looking for the floor.
+I also completely rewrote the actual matrix math.
+Essentially, a TRay is a TFrame with the ability to pick.
+
+Now it actually uses the local and global orientation matrices to perform the test. 
+
+TRay tests are fairly expensive, so be careful with them.
+Also, I don't think you want to use a translation with them.
+I think more work needs to be done to make this robust.
+
+The way a TRay works is you simply place it as a child frame, and it will automatically get called at the next render loop.
+You can use it directly by calling the following methods:
+
+#pointerPick: or 
+#pointerPickFloor: 
+
+with a TBoundSphere as the argument (which in turn points to a TFrame) as the argument.
+If the return is true, then the TRay intersected the object.
+
+You can also call one of the #frame:xxxx:xxxx: messages if you know the type of object you are attempting to select.
+If you wish to check a number of objects and keep only the closest, call the message #testDistance:false.
+Make sure you call #testDistance: true when you are done.
+
+The following variables are for internal use only:
+	automatic - indicates whether a ray is tested automatically during rendering.
+	framePointer - is the ray orientation relative to the object we are testing against.
+	framePosition - is the ray location relative to the object we are testing against.
+	sphereDistSquared - is the distance to the recently tested sphere. 
+	currentFrame - this is the frame we are currently testing against.
+	selection - the selected frame information. See TSelection for more information.
+	doSelect - turns the selection of the TRay on/off. This is used by the TPointer to keep the pointer from selecting other objects between a mouseDown/mouseUp.
+	testDistance - a boolean that allows us to ignore the current distance when testing for object intersection. It is used when the user needs to determine intersection and to a specific object.
+	downRay - boolean indicates whether this is a floor test ray or not.
+The following variables are for external use:
+	minDistance - the minimum distance we care about.
+	minDistanceSquared - the above squared for performance
+	maxDistance - the furthest away we care
+	maxDistanceSquared - the above squared for performance.
+	frameScale - scaling value for testing picks with micro worlds.
+
+DAS
+#+END_EXAMPLE
+
+** TRemoteController
+
+#+BEGIN_EXAMPLE
+This island controller uses a remote message router. For security reasons, a controller is generally set up with two bits of information: a "session key" (used for encryption with the router) and a "list facet" which the controller can use to list other available facets. How to actually transfer those two bits of information is what makes my subclasses and the associated routers special. In the simplest case, we might just use no encryption (no session key) and a well-known list facet. In a more realisitic case, however, we would use either encryption or out-of-band techniques (email, https) to get this information across. However, since in general we expect there to be *some* form of authentication, TRemoteController provides the method login:password: as a generic entry point (which then needs to be implemented by the subclasses properly).
+
+Instance variables:
+	connection		<TMessageRelay>	The primary connection to a router
+	connections	<OrderedCollection of TMessageRelay>	All connections that we could use to transmit
+	sessionID		<TObjectID>			The id of the island I'm connected to
+	promises		<Dictionary: TObjectID -> TPromise>	Dictionary mapping reply facets
+																to TPromises to resolve
+	sentMessages	<Dictionary>			Measuring the start time of messages.
+	sentCounter	<SmallInteger>		A message ID counter.
+	latencyStats	<Bag>					A bag full of latency stats.
+	messageStats	<Bag>					A bag full of message stats.
+	cacheManager	<TCacheManager>	A cache manager to deliver the resources for this island
+	backDoor		<TMessageRouter>	The back-door to the message router if hosted on the same machine.
+	url				<>
+	downstream	<TMessageRouter>	The frontend to the proxy I am the backend for, or nil if I'm a regular client
+	isServer		<Boolean>			True if I'm willing to serve sync and resource requests; false otherwise
+	heartbeat		<Integer>				The rate, in milliseconds, at which I'd like the router to update my clock,
+											or nil if I don't need that
+
+
+#+END_EXAMPLE
+   
+** TResourceManager
+
+#+BEGIN_EXAMPLE
+Placeholder class for future expansion of the cache/management subsystems. Currently it is kinda weak and we need something more structured along the lines of the OGRE resourece managers
+
+#+END_EXAMPLE
+
+** TRouterConfig
+#+BEGIN_EXAMPLE
+
+Abstract top-level class for croquet router/dispatcher configuration still in progress
+#+END_EXAMPLE
+   
+
+** TSessionController
+
+#+BEGIN_EXAMPLE
+
+(c) 2006 Qwaq Inc. TSessionController provides authentication based on the fact that both router and controller share a secret (the password hash) which can be used to initiate a secure connection. To log in, the controller only sends the user name to which the router responds with a challenge - namely an encrypted version of the session key and the list facet (both of which are XORed against the password hash). The controller then requests a list of the available facets which, once the router responds to it, completes the authentification phase. Some interesting notes:
+- this scheme never transfers either plain or hashes of passwords over the wire
+- the only way to determine whether you responded correctly to the challenge by the router is to see whether the facets are actually listed - if the controller just closes the connection you must assume that password is incorrect
+
+Instance variables:
+	password	<TSecureID>	The password hash.
+#+END_EXAMPLE
+
+** TSimpleController
+
+#+BEGIN_EXAMPLE
+I am a simplified controller making use of the simplified router.
+
+#+END_EXAMPLE
+   
+** TSimpleRouter
+#+BEGIN_EXAMPLE
+
+I am a simplified router which exposes all the facets if provided with the right login facet. I can be used for testing Croquet in an environment where actual authorization schemes haven't been chosen. For now, TSimpleRouter can be provided with a set of user names/passwords or their md5 hashes for authentification.
+
+The model provided here is overly simplified since we NEVER want to give unrestricted access to anything in a real-life use. But for now it is convenient while we're looking for better ways of doing it.
+
+#+END_EXAMPLE
+   
+** TSnampshot
+#+BEGIN_EXAMPLE
+
+
+#+END_EXAMPLE
+   
+
+** TSpace
+
+#+BEGIN_EXAMPLE
+A TSpace object acts as the root render frame. It is the ultimate container, and is the entry point to a render tree. TSpace objects are contained in CroquetPlace objects, and can be linked via portals. 
+
+croquetPlace - the CroquetPlace object that this TSpace belongs to.
+color - the default color of the space. This is the color you see when there are no objects to render.
+lightFrames - an OrderedCollection of all of the TLights in the hierarchy inside of this space.
+portalFrames - an OrderedCollection of all ofthe TPortals in the hierarchy inside ofthis space.
+rayFrames - an OrderedCollection of all of the TRays in the hierarchy inside of this space.
+alphaObjects - a temporay OrderedCollection of the alpha objects to be drawn in each rendered frame.
+currentParent - the current parent object of the frame being rendered. This is used for instanced objects.
+currentTransform - the current transform of the frame.
+cullBackFaces - this is a flag to turn this on and off for everything in the space.
+fogOn fogStart fogEnd fogDensity - fog state variables.
+ambientSound - current local sound - to be deprecated.
+locator - url object.
+dropInFrame - drop the TAvatar at this location when we enter the TSpace.
+testRays - turn ray testing on and off (e.g. for portal rendering)
+savedAlphaObjects - push the alpha objects list onto this stack if we ever recurse into the space WHILE we are rendering it. This actually happens with the TPortal3D.
+viewingParticipants - participants currently viewing (rendering) the space, directly or
+	through portals they view the space from.
+	viewingParticipants should be members of the tea party of every object in the space
+	and all of the spaces visible through portals.  When a new viewingParticipant is added
+	we walk through all the frames in the space, telling them about the new participant.
+	When a new child is added, we first tell it about all of the participants that are viewing
+	the space containing it, so it can ensure that participant is in its tea party. 
+defaultMaterial - if a TFrame object does not specify a material when it is rendering, it will use this material defined by the TSpace.
+
+DAS
+
+#+END_EXAMPLE
+   
+
+** TSystemSpace
+
+#+BEGIN_EXAMPLE
+Comment is not documented, but this class is referenced in
+CroquetHarness>>setupLocal
+
+#+END_EXAMPLE
+   
+   
+** TTaskMain
+
+#+BEGIN_EXAMPLE
+
+TTaskMain is the default TTask for managing events. Basically, all it does is forwards the events to the target object.
+#+END_EXAMPLE
+   
+hack
+
+
+

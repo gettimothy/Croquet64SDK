@@ -1,5 +1,7 @@
 "
 I am a simplified controller making use of the simplified router.
+
+This is a change to the comment to ensure that Squeak Git Browser picks it up and that the commits go to the git server.
 "
 Class {
 	#name : #TSimpleController,

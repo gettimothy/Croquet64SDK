@@ -18,7 +18,7 @@ It also describes how to get gdb interacting with the debug vm
 ### 2. Getting my head around the archtecture documents
 CroquetSDKHelp.org (a start at building a HelpTopic via Doc's org to HelpTopic conversion tool (a side project of mine))
 ProgrammingCroquet.org  (first step at trying to document the croquet architecture...can be ignored.)
-CroquetSDKHacking.org  (this is an org wrapper on the howto.text)
+CroquetSDK64Hacking.org  (this is an org wrapper on the howto.text)
 The Squeak Foreign Function Interface and its implementation demystified.pdf  Croquet uses FFI to talk to OpenGL. This document provides useful tips on FFI for understanding that subystem in squeak 
 
 
@@ -33,7 +33,7 @@ The purpose in getting these 32 bit things running is to , down the line, test 6
 Also, I got the original 32 bit apps installed on a QEMU Emulator...I did not get networking running on it as I was too busy with the hacking.
 
 
-### 5. Running the 64-bit Port
+### 4. Running the 64-bit Port
 *Work in progress.*
 
 ---

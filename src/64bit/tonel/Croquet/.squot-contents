@@ -1,0 +1,6 @@
+SquotTrackedObjectMetadata {
+	#objectClassName : #PackageInfo,
+	#id : UUID [ 'fdcd2cfe561e4e4c93aa248ebf992d72' ],
+	#objectsReplacedByNames : true,
+	#serializer : #SquotTonelSerializer
+}

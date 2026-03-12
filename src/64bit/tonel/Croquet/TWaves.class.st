@@ -39,7 +39,7 @@ TWaves >> envTexture: et [
 
 { #category : #events }
 TWaves >> eventMask [
-"random comment to test Git picking it up via squot"
+
 	^ EventPointerOver bitOr: EventPointerDown. 
 
 ]
